@@ -87,4 +87,116 @@ public class ScopedAccessService {
         }
         requireOrganizationAccess(auth, organizationId);
     }
+
+    public void requireClubAccess(Authentication auth, UUID clubId, UUID organizationId) {
+        UUID userId = currentUserId(auth);
+        if (isSuperAdmin(userId)) {
+            return;
+        }
+        Integer clubCount = jdbcTemplate.queryForObject(
+                """
+                SELECT (
+                    SELECT COUNT(*) FROM club_memberships cm
+                    WHERE cm.club_id = ? AND cm.user_id = ? AND cm.status = 'ACTIVE'
+                ) + (
+                    SELECT COUNT(*) FROM user_role_assignments ura
+                    WHERE ura.club_id = ? AND ura.user_id = ?
+                      AND (ura.expires_at IS NULL OR ura.expires_at > now())
+                )
+                """,
+                Integer.class,
+                clubId, userId, clubId, userId
+        );
+        if (clubCount != null && clubCount > 0) {
+            return;
+        }
+        requireOrganizationAccess(auth, organizationId);
+    }
+
+    public void requireTeamAccess(Authentication auth, UUID teamId, UUID clubId, UUID organizationId) {
+        UUID userId = currentUserId(auth);
+        if (isSuperAdmin(userId)) {
+            return;
+        }
+        Integer teamCount = jdbcTemplate.queryForObject(
+                """
+                SELECT (
+                    SELECT COUNT(*) FROM team_memberships tm
+                    WHERE tm.team_id = ? AND tm.user_id = ? AND tm.status = 'ACTIVE'
+                ) + (
+                    SELECT COUNT(*) FROM user_role_assignments ura
+                    WHERE ura.team_id = ? AND ura.user_id = ?
+                      AND (ura.expires_at IS NULL OR ura.expires_at > now())
+                )
+                """,
+                Integer.class,
+                teamId, userId, teamId, userId
+        );
+        if (teamCount != null && teamCount > 0) {
+            return;
+        }
+        requireClubAccess(auth, clubId, organizationId);
+    }
+
+    public void requireAthleteAccess(Authentication auth, UUID athleteId) {
+        UUID userId = currentUserId(auth);
+        if (isSuperAdmin(userId)) {
+            return;
+        }
+        Integer selfLinked = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM athlete_user_links WHERE athlete_id = ? AND user_id = ?",
+                Integer.class,
+                athleteId, userId
+        );
+        if (selfLinked != null && selfLinked > 0) {
+            return;
+        }
+        Integer boundCount = jdbcTemplate.queryForObject(
+                """
+                SELECT (
+                    SELECT COUNT(*) FROM athlete_registrations ar
+                    WHERE ar.athlete_id = ? AND ar.status IN ('PENDING', 'APPROVED')
+                ) + (
+                    SELECT COUNT(*) FROM player_contracts pc
+                    WHERE pc.athlete_id = ? AND pc.contract_status = 'ACTIVE'
+                )
+                """,
+                Integer.class,
+                athleteId, athleteId
+        );
+        if (boundCount == null || boundCount == 0) {
+            return;
+        }
+        Integer authorizedCount = jdbcTemplate.queryForObject(
+                """
+                SELECT COUNT(*) FROM (
+                    SELECT t.id AS team_id, c.id AS club_id, c.organization_id
+                    FROM teams t
+                    JOIN clubs c ON c.id = t.club_id
+                    WHERE t.id IN (
+                        SELECT team_id FROM athlete_registrations WHERE athlete_id = ? AND status IN ('PENDING', 'APPROVED')
+                        UNION
+                        SELECT team_id FROM player_contracts WHERE athlete_id = ? AND contract_status = 'ACTIVE'
+                    )
+                ) target
+                WHERE EXISTS (
+                    SELECT 1 FROM team_memberships tm WHERE tm.team_id = target.team_id AND tm.user_id = ? AND tm.status = 'ACTIVE'
+                ) OR EXISTS (
+                    SELECT 1 FROM club_memberships cm WHERE cm.club_id = target.club_id AND cm.user_id = ? AND cm.status = 'ACTIVE'
+                ) OR EXISTS (
+                    SELECT 1 FROM organization_memberships om WHERE om.organization_id = target.organization_id AND om.user_id = ? AND om.membership_status = 'ACTIVE'
+                ) OR EXISTS (
+                    SELECT 1 FROM user_role_assignments ura
+                    WHERE ura.user_id = ?
+                      AND (ura.expires_at IS NULL OR ura.expires_at > now())
+                      AND (ura.team_id = target.team_id OR ura.club_id = target.club_id OR ura.organization_id = target.organization_id)
+                )
+                """,
+                Integer.class,
+                athleteId, athleteId, userId, userId, userId, userId
+        );
+        if (authorizedCount == null || authorizedCount == 0) {
+            throw new UnauthorizedOperationException("Access denied to athlete record");
+        }
+    }
 }
