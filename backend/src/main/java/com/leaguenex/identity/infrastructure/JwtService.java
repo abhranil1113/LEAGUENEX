@@ -16,14 +16,14 @@ import org.springframework.stereotype.Service;
 public class JwtService {
 
     private final SecretKey signingKey;
-    private final long accessTokenTtlSeconds;
+    private final long accessTokenExpirationMs;
 
     public JwtService(
             @Value("${leaguenex.security.jwt.secret}") String secret,
-            @Value("${leaguenex.security.jwt.access-token-ttl-seconds:900}") long accessTokenTtlSeconds
+            @Value("${leaguenex.security.jwt.access-token-expiration-ms:900000}") long accessTokenExpirationMs
     ) {
         this.signingKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
-        this.accessTokenTtlSeconds = accessTokenTtlSeconds;
+        this.accessTokenExpirationMs = accessTokenExpirationMs;
     }
 
     public String generateAccessToken(UUID userId, String email, List<String> roles, List<String> permissions) {
@@ -34,7 +34,7 @@ public class JwtService {
                 .claim("roles", roles)
                 .claim("permissions", permissions)
                 .issuedAt(Date.from(now))
-                .expiration(Date.from(now.plusSeconds(accessTokenTtlSeconds)))
+                .expiration(Date.from(now.plusMillis(accessTokenExpirationMs)))
                 .signWith(signingKey)
                 .compact();
     }

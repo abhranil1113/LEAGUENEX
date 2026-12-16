@@ -2,6 +2,7 @@ package com.leaguenex.identity.api;
 
 import com.leaguenex.common.api.ApiResponse;
 import com.leaguenex.common.exception.BusinessRuleException;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import java.util.Map;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1")
 @PreAuthorize("hasAuthority('IDENTITY_MANAGE')")
+@Tag(name = "Roles & Permissions", description = "System roles and permission management")
 public class RolePermissionController {
 
     private final JdbcTemplate jdbcTemplate;

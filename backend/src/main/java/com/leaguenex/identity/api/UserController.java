@@ -4,6 +4,7 @@ import com.leaguenex.common.api.ApiResponse;
 import com.leaguenex.common.exception.ResourceNotFoundException;
 import com.leaguenex.identity.domain.User;
 import com.leaguenex.identity.infrastructure.UserRepository;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import java.time.Instant;
@@ -26,6 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/users")
 @PreAuthorize("hasAuthority('IDENTITY_MANAGE')")
+@Tag(name = "Users", description = "User management and scoped role assignments")
 public class UserController {
 
     private final UserRepository userRepository;

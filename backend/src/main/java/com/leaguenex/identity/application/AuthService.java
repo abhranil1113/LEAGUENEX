@@ -39,7 +39,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final JdbcTemplate jdbcTemplate;
-    private final long refreshTokenTtlSeconds;
+    private final long refreshTokenExpirationMs;
     private final SecureRandom secureRandom = new SecureRandom();
 
     public AuthService(
@@ -48,14 +48,14 @@ public class AuthService {
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
             JdbcTemplate jdbcTemplate,
-            @Value("${leaguenex.security.jwt.refresh-token-ttl-seconds:2592000}") long refreshTokenTtlSeconds
+            @Value("${leaguenex.security.jwt.refresh-token-expiration-ms:604800000}") long refreshTokenExpirationMs
     ) {
         this.userRepository = userRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.jdbcTemplate = jdbcTemplate;
-        this.refreshTokenTtlSeconds = refreshTokenTtlSeconds;
+        this.refreshTokenExpirationMs = refreshTokenExpirationMs;
     }
 
     @Transactional
@@ -276,7 +276,7 @@ public class AuthService {
         RefreshToken rt = new RefreshToken();
         rt.setUserId(user.getId());
         rt.setTokenHash(sha256(rawRefreshToken));
-        rt.setExpiresAt(Instant.now().plusSeconds(refreshTokenTtlSeconds));
+        rt.setExpiresAt(Instant.now().plusMillis(refreshTokenExpirationMs));
         rt.setDeviceLabel(deviceLabel);
         refreshTokenRepository.save(rt);
 
