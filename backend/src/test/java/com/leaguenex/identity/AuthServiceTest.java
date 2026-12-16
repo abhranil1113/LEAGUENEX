@@ -43,6 +43,9 @@ class AuthServiceTest {
     @Mock
     private JdbcTemplate jdbcTemplate;
 
+    @Mock
+    private com.leaguenex.identity.application.PasswordResetTokenDelivery passwordResetTokenDelivery;
+
     private PasswordEncoder passwordEncoder;
     private JwtService jwtService;
     private AuthService authService;
@@ -57,6 +60,7 @@ class AuthServiceTest {
                 passwordEncoder,
                 jwtService,
                 jdbcTemplate,
+                passwordResetTokenDelivery,
                 604_800_000L
         );
     }

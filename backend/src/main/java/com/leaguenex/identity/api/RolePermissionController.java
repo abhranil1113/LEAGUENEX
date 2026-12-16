@@ -2,6 +2,7 @@ package com.leaguenex.identity.api;
 
 import com.leaguenex.common.api.ApiResponse;
 import com.leaguenex.common.exception.BusinessRuleException;
+import com.leaguenex.common.exception.ResourceNotFoundException;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import java.util.Map;
@@ -36,6 +37,7 @@ public class RolePermissionController {
 
     @GetMapping("/roles/{roleCode}/permissions")
     public ApiResponse<List<Map<String, Object>>> getRolePermissions(@PathVariable String roleCode) {
+        requireRoleExists(roleCode);
         return ApiResponse.ok(jdbcTemplate.queryForList(
                 """
                 SELECT p.id, p.code, p.description
@@ -52,15 +54,26 @@ public class RolePermissionController {
     @PutMapping("/roles/{roleCode}/permissions")
     @Transactional
     public ApiResponse<Void> replaceRolePermissions(@PathVariable String roleCode, @RequestBody ReplacePermissionsRequest request) {
-        Boolean isSystem = jdbcTemplate.queryForObject("SELECT is_system FROM roles WHERE code = ?", Boolean.class, roleCode);
-        if (Boolean.TRUE.equals(isSystem)) {
+        List<Boolean> flags = jdbcTemplate.queryForList("SELECT is_system FROM roles WHERE code = ?", Boolean.class, roleCode);
+        if (flags.isEmpty()) {
+            throw new ResourceNotFoundException("Role not found: " + roleCode);
+        }
+        if (Boolean.TRUE.equals(flags.getFirst())) {
             throw new BusinessRuleException("System roles cannot have their permissions replaced");
+        }
+        if (request.permissionCodes() != null) {
+            for (String code : request.permissionCodes()) {
+                Integer exists = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM permissions WHERE code = ?", Integer.class, code);
+                if (exists == null || exists == 0) {
+                    throw new BusinessRuleException("Invalid permission code: " + code);
+                }
+            }
         }
         jdbcTemplate.update("DELETE FROM role_permissions WHERE role_id = (SELECT id FROM roles WHERE code = ?)", roleCode);
         if (request.permissionCodes() != null) {
             for (String code : request.permissionCodes()) {
                 jdbcTemplate.update(
-                        "INSERT INTO role_permissions (role_id, permission_id) SELECT r.id, p.id FROM roles r, permissions p WHERE r.code = ? AND p.code = ?",
+                        "INSERT INTO role_permissions (role_id, permission_id) SELECT r.id, p.id FROM roles r, permissions p WHERE r.code = ? AND p.code = ? ON CONFLICT DO NOTHING",
                         roleCode, code
                 );
             }
@@ -71,5 +84,12 @@ public class RolePermissionController {
     @GetMapping("/permissions")
     public ApiResponse<List<Map<String, Object>>> listPermissions() {
         return ApiResponse.ok(jdbcTemplate.queryForList("SELECT id, code, description FROM permissions ORDER BY code"));
+    }
+
+    private void requireRoleExists(String roleCode) {
+        Integer exists = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM roles WHERE code = ?", Integer.class, roleCode);
+        if (exists == null || exists == 0) {
+            throw new ResourceNotFoundException("Role not found: " + roleCode);
+        }
     }
 }

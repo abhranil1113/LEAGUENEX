@@ -39,6 +39,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final JdbcTemplate jdbcTemplate;
+    private final PasswordResetTokenDelivery passwordResetTokenDelivery;
     private final long refreshTokenExpirationMs;
     private final SecureRandom secureRandom = new SecureRandom();
 
@@ -48,6 +49,7 @@ public class AuthService {
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
             JdbcTemplate jdbcTemplate,
+            PasswordResetTokenDelivery passwordResetTokenDelivery,
             @Value("${leaguenex.security.jwt.refresh-token-expiration-ms:604800000}") long refreshTokenExpirationMs
     ) {
         this.userRepository = userRepository;
@@ -55,6 +57,7 @@ public class AuthService {
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.jdbcTemplate = jdbcTemplate;
+        this.passwordResetTokenDelivery = passwordResetTokenDelivery;
         this.refreshTokenExpirationMs = refreshTokenExpirationMs;
     }
 
@@ -147,6 +150,7 @@ public class AuthService {
                     java.sql.Timestamp.from(Instant.now().plusSeconds(3600)),
                     ipAddress
             );
+            passwordResetTokenDelivery.deliver(user.getId(), user.getEmail(), rawToken);
         });
     }
 

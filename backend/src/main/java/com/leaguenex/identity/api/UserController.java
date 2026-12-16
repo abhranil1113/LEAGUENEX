@@ -1,6 +1,7 @@
 package com.leaguenex.identity.api;
 
 import com.leaguenex.common.api.ApiResponse;
+import com.leaguenex.common.exception.BusinessRuleException;
 import com.leaguenex.common.exception.ResourceNotFoundException;
 import com.leaguenex.identity.domain.User;
 import com.leaguenex.identity.infrastructure.UserRepository;
@@ -10,6 +11,7 @@ import jakarta.validation.constraints.NotBlank;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -79,8 +81,13 @@ public class UserController {
         return ApiResponse.ok(rows.getFirst());
     }
 
+    private static final Set<String> ALLOWED_STATUSES = Set.of("ACTIVE", "PENDING", "SUSPENDED", "DEACTIVATED");
+
     @PatchMapping("/{userId}/status")
     public ApiResponse<Void> updateStatus(@PathVariable UUID userId, @Valid @RequestBody StatusUpdateRequest request) {
+        if (!ALLOWED_STATUSES.contains(request.status())) {
+            throw new BusinessRuleException("Invalid user status: " + request.status());
+        }
         User user = userRepository.findById(userId)
                 .filter(u -> u.getDeletedAt() == null)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
@@ -132,6 +139,22 @@ public class UserController {
             @PathVariable UUID userId,
             @Valid @RequestBody RoleAssignmentRequest request
     ) {
+        int scopeCount = 0;
+        if (request.organizationId() != null) scopeCount++;
+        if (request.leagueId() != null) scopeCount++;
+        if (request.clubId() != null) scopeCount++;
+        if (request.teamId() != null) scopeCount++;
+        if (scopeCount > 1) {
+            throw new BusinessRuleException("At most one scope (organizationId, leagueId, clubId, or teamId) may be specified");
+        }
+        userRepository.findById(userId)
+                .filter(u -> u.getDeletedAt() == null)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        Integer roleExists = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM roles WHERE code = ?", Integer.class, request.roleCode());
+        if (roleExists == null || roleExists == 0) {
+            throw new BusinessRuleException("Invalid role code: " + request.roleCode());
+        }
+
         UUID assignedBy = UUID.fromString(auth.getName());
         UUID id = jdbcTemplate.queryForObject(
                 """
