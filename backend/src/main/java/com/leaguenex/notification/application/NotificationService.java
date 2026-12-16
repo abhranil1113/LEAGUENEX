@@ -3,6 +3,7 @@ package com.leaguenex.notification.application;
 import com.leaguenex.common.api.PageResponse;
 import com.leaguenex.common.exception.BusinessRuleException;
 import com.leaguenex.common.exception.ResourceNotFoundException;
+import com.leaguenex.common.websocket.WebSocketEvents.UserNotificationEvent;
 import com.leaguenex.identity.application.ScopedAccessService;
 import com.leaguenex.notification.domain.Notification;
 import com.leaguenex.notification.dto.NotificationDtos.BroadcastRequest;
@@ -18,6 +19,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -35,15 +38,27 @@ public class NotificationService {
     private final NotificationRepository notificationRepository;
     private final ScopedAccessService scopedAccessService;
     private final JdbcTemplate jdbcTemplate;
+    private final ApplicationEventPublisher eventPublisher;
 
     public NotificationService(
             NotificationRepository notificationRepository,
             ScopedAccessService scopedAccessService,
             JdbcTemplate jdbcTemplate
     ) {
+        this(notificationRepository, scopedAccessService, jdbcTemplate, null);
+    }
+
+    @Autowired
+    public NotificationService(
+            NotificationRepository notificationRepository,
+            ScopedAccessService scopedAccessService,
+            JdbcTemplate jdbcTemplate,
+            ApplicationEventPublisher eventPublisher
+    ) {
         this.notificationRepository = notificationRepository;
         this.scopedAccessService = scopedAccessService;
         this.jdbcTemplate = jdbcTemplate;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional(readOnly = true)
@@ -225,6 +240,10 @@ public class NotificationService {
                     """,
                     n.getId(), "{\"notificationId\":\"" + n.getId() + "\",\"userId\":\"" + recipientId + "\"}"
             );
+            if (eventPublisher != null && channels.contains("IN_APP")) {
+                eventPublisher.publishEvent(new UserNotificationEvent(
+                        recipientId, n.getId(), n.getNotificationType(), n.getTitle(), n.getCreatedAt()));
+            }
         }
         jdbcTemplate.update(
                 "INSERT INTO audit_logs (actor_user_id, action, resource_type) VALUES (?, 'NOTIFICATION_BROADCAST', 'NOTIFICATION')",

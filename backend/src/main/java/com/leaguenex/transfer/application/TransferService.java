@@ -4,6 +4,7 @@ import com.leaguenex.common.api.PageResponse;
 import com.leaguenex.common.exception.BusinessRuleException;
 import com.leaguenex.common.exception.ResourceNotFoundException;
 import com.leaguenex.common.exception.UnauthorizedOperationException;
+import com.leaguenex.common.websocket.WebSocketEvents.TransferStatusChangedEvent;
 import com.leaguenex.identity.application.ScopedAccessService;
 import com.leaguenex.transfer.domain.PlayerTransfer;
 import com.leaguenex.transfer.dto.TransferDtos.CreateTransferRequest;
@@ -22,6 +23,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -39,15 +42,27 @@ public class TransferService {
     private final PlayerTransferRepository transferRepository;
     private final ScopedAccessService scopedAccessService;
     private final JdbcTemplate jdbcTemplate;
+    private final ApplicationEventPublisher eventPublisher;
 
     public TransferService(
             PlayerTransferRepository transferRepository,
             ScopedAccessService scopedAccessService,
             JdbcTemplate jdbcTemplate
     ) {
+        this(transferRepository, scopedAccessService, jdbcTemplate, null);
+    }
+
+    @Autowired
+    public TransferService(
+            PlayerTransferRepository transferRepository,
+            ScopedAccessService scopedAccessService,
+            JdbcTemplate jdbcTemplate,
+            ApplicationEventPublisher eventPublisher
+    ) {
         this.transferRepository = transferRepository;
         this.scopedAccessService = scopedAccessService;
         this.jdbcTemplate = jdbcTemplate;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional(readOnly = true)
@@ -176,6 +191,7 @@ public class TransferService {
 
         recordApproval(transfer.getId(), "UNDER_REVIEW", userId, null);
         recordHistory(transfer.getId(), "REQUESTED", "UNDER_REVIEW", "Submitted for review", userId);
+        publishTransferStatus(transfer);
         return toResponse(transfer);
     }
 
@@ -199,7 +215,35 @@ public class TransferService {
         recordApproval(transfer.getId(), "APPROVED", reviewerId, null);
         recordHistory(transfer.getId(), "UNDER_REVIEW", "APPROVED", "Transfer approved", reviewerId);
         writeAuditLog(reviewerId, "TRANSFER_APPROVED", transfer.getId());
+        publishTransferStatus(transfer);
         return toResponse(transfer);
+    }
+
+    private void publishTransferStatus(PlayerTransfer transfer) {
+        if (eventPublisher == null) {
+            return;
+        }
+        List<UUID> recipients = jdbcTemplate.queryForList(
+                """
+                SELECT DISTINCT tm.user_id
+                FROM team_memberships tm
+                WHERE tm.status = 'ACTIVE' AND tm.team_id IN (?, ?)
+                """,
+                UUID.class,
+                transfer.getFromTeamId(),
+                transfer.getToTeamId()
+        );
+        if (!recipients.isEmpty()) {
+            eventPublisher.publishEvent(new TransferStatusChangedEvent(
+                    recipients,
+                    transfer.getId(),
+                    transfer.getAthleteId(),
+                    transfer.getFromTeamId(),
+                    transfer.getToTeamId(),
+                    transfer.getStatus(),
+                    Instant.now()
+            ));
+        }
     }
 
     @Transactional
@@ -223,6 +267,7 @@ public class TransferService {
         recordApproval(transfer.getId(), "REJECTED", reviewerId, reason.trim());
         recordHistory(transfer.getId(), "UNDER_REVIEW", "REJECTED", reason.trim(), reviewerId);
         writeAuditLog(reviewerId, "TRANSFER_REJECTED", transfer.getId());
+        publishTransferStatus(transfer);
         return toResponse(transfer);
     }
 
@@ -281,6 +326,7 @@ public class TransferService {
         recordApproval(transfer.getId(), "COMPLETED", actorId, null);
         recordHistory(transfer.getId(), "APPROVED", "COMPLETED", "Transfer completed", actorId);
         writeAuditLog(actorId, "TRANSFER_COMPLETED", transfer.getId());
+        publishTransferStatus(transfer);
         return toResponse(transfer);
     }
 
@@ -301,6 +347,7 @@ public class TransferService {
         recordApproval(transfer.getId(), "CANCELLED", actorId, null);
         recordHistory(transfer.getId(), previousStatus, "CANCELLED", "Transfer cancelled", actorId);
         writeAuditLog(actorId, "TRANSFER_CANCELLED", transfer.getId());
+        publishTransferStatus(transfer);
         return toResponse(transfer);
     }
 

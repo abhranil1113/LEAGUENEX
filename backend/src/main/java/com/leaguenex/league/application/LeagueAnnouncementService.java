@@ -3,6 +3,7 @@ package com.leaguenex.league.application;
 import com.leaguenex.common.api.PageResponse;
 import com.leaguenex.common.exception.BusinessRuleException;
 import com.leaguenex.common.exception.ResourceNotFoundException;
+import com.leaguenex.common.websocket.WebSocketEvents.LeagueAnnouncementPublishedEvent;
 import com.leaguenex.identity.application.ScopedAccessService;
 import com.leaguenex.league.domain.LeagueAnnouncement;
 import com.leaguenex.league.dto.LeagueDtos.AnnouncementResponse;
@@ -13,6 +14,8 @@ import com.leaguenex.league.infrastructure.SeasonRepository;
 import java.time.Instant;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.Authentication;
@@ -28,6 +31,7 @@ public class LeagueAnnouncementService {
     private final SeasonRepository seasonRepository;
     private final LeagueService leagueService;
     private final ScopedAccessService scopedAccessService;
+    private final ApplicationEventPublisher eventPublisher;
 
     public LeagueAnnouncementService(
             LeagueAnnouncementRepository announcementRepository,
@@ -35,10 +39,22 @@ public class LeagueAnnouncementService {
             LeagueService leagueService,
             ScopedAccessService scopedAccessService
     ) {
+        this(announcementRepository, seasonRepository, leagueService, scopedAccessService, null);
+    }
+
+    @Autowired
+    public LeagueAnnouncementService(
+            LeagueAnnouncementRepository announcementRepository,
+            SeasonRepository seasonRepository,
+            LeagueService leagueService,
+            ScopedAccessService scopedAccessService,
+            ApplicationEventPublisher eventPublisher
+    ) {
         this.announcementRepository = announcementRepository;
         this.seasonRepository = seasonRepository;
         this.leagueService = leagueService;
         this.scopedAccessService = scopedAccessService;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional(readOnly = true)
@@ -69,7 +85,12 @@ public class LeagueAnnouncementService {
         announcement.setBody(req.body().trim());
         announcement.setPriority(priority);
         announcement.setExpiresAt(req.expiresAt());
-        return toResponse(announcementRepository.save(announcement));
+        LeagueAnnouncement saved = announcementRepository.save(announcement);
+        if (eventPublisher != null) {
+            eventPublisher.publishEvent(new LeagueAnnouncementPublishedEvent(
+                    leagueId, saved.getId(), saved.getTitle(), saved.getPriority(), saved.getPublishedAt()));
+        }
+        return toResponse(saved);
     }
 
     @Transactional
@@ -88,7 +109,12 @@ public class LeagueAnnouncementService {
         announcement.setBody(req.body().trim());
         announcement.setPriority(priority);
         announcement.setExpiresAt(req.expiresAt());
-        return toResponse(announcementRepository.save(announcement));
+        LeagueAnnouncement saved = announcementRepository.save(announcement);
+        if (eventPublisher != null) {
+            eventPublisher.publishEvent(new LeagueAnnouncementPublishedEvent(
+                    leagueId, saved.getId(), saved.getTitle(), saved.getPriority(), saved.getPublishedAt()));
+        }
+        return toResponse(saved);
     }
 
     @Transactional
@@ -104,7 +130,12 @@ public class LeagueAnnouncementService {
             announcement.setPublishedAt(now);
             announcement.setPublishedBy(scopedAccessService.currentUserId(auth));
         }
-        return toResponse(announcementRepository.save(announcement));
+        LeagueAnnouncement saved = announcementRepository.save(announcement);
+        if (eventPublisher != null) {
+            eventPublisher.publishEvent(new LeagueAnnouncementPublishedEvent(
+                    leagueId, saved.getId(), saved.getTitle(), saved.getPriority(), saved.getPublishedAt()));
+        }
+        return toResponse(saved);
     }
 
     @Transactional

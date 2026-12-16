@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.leaguenex.common.api.PageResponse;
 import com.leaguenex.common.exception.BusinessRuleException;
 import com.leaguenex.common.exception.ResourceNotFoundException;
+import com.leaguenex.common.websocket.WebSocketEvents.MatchLiveUpdateEvent;
 import com.leaguenex.identity.application.ScopedAccessService;
 import com.leaguenex.match.domain.Match;
 import com.leaguenex.match.dto.MatchDtos.CreateMatchEventRequest;
@@ -30,6 +31,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -49,6 +52,7 @@ public class MatchService {
     private final ScopedAccessService scopedAccessService;
     private final JdbcTemplate jdbcTemplate;
     private final ObjectMapper objectMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     public MatchService(
             MatchRepository matchRepository,
@@ -56,10 +60,22 @@ public class MatchService {
             JdbcTemplate jdbcTemplate,
             ObjectMapper objectMapper
     ) {
+        this(matchRepository, scopedAccessService, jdbcTemplate, objectMapper, null);
+    }
+
+    @Autowired
+    public MatchService(
+            MatchRepository matchRepository,
+            ScopedAccessService scopedAccessService,
+            JdbcTemplate jdbcTemplate,
+            ObjectMapper objectMapper,
+            ApplicationEventPublisher eventPublisher
+    ) {
         this.matchRepository = matchRepository;
         this.scopedAccessService = scopedAccessService;
         this.jdbcTemplate = jdbcTemplate;
         this.objectMapper = objectMapper;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional(readOnly = true)
@@ -432,7 +448,7 @@ public class MatchService {
                 Integer.class, matchId);
         int seq = nextSeq != null ? nextSeq : 1;
 
-        return jdbcTemplate.queryForMap(
+        Map<String, Object> created = jdbcTemplate.queryForMap(
                 """
                 INSERT INTO match_events (
                     match_id, competition_id, sequence_number, event_type, period_label,
@@ -445,6 +461,8 @@ public class MatchService {
                 req.periodLabel(), req.elapsedSeconds(), req.teamId(), req.athleteId(),
                 req.relatedAthleteId(), eventData, userId
         );
+        publishMatchUpdate(matchId, "MATCH_EVENT_RECORDED", created);
+        return created;
     }
 
     @Transactional
@@ -466,6 +484,7 @@ public class MatchService {
         if (rows.isEmpty()) {
             throw new ResourceNotFoundException("Active match event not found or already reversed");
         }
+        publishMatchUpdate(matchId, "MATCH_EVENT_REVERSED", rows.getFirst());
         return rows.getFirst();
     }
 
@@ -496,7 +515,7 @@ public class MatchService {
             if (updateOnly) {
                 throw new ResourceNotFoundException("Match result not found");
             }
-            return jdbcTemplate.queryForMap(
+            Map<String, Object> inserted = jdbcTemplate.queryForMap(
                     """
                     INSERT INTO match_results (
                         match_id, competition_id, home_score, away_score, result_type,
@@ -508,11 +527,13 @@ public class MatchService {
                     matchId, match.getCompetitionId(), req.homeScore(), req.awayScore(),
                     resultType, req.winnerTeamId(), detailsJson, userId
             );
+            publishMatchUpdate(matchId, "MATCH_RESULT_UPDATED", inserted);
+            return inserted;
         }
         if (existing.getFirst().get("verified_at") != null) {
             throw new BusinessRuleException("Cannot modify an already verified match result");
         }
-        return jdbcTemplate.queryForMap(
+        Map<String, Object> updated = jdbcTemplate.queryForMap(
                 """
                 UPDATE match_results
                 SET home_score = ?, away_score = ?, result_type = ?, winner_team_id = ?,
@@ -522,6 +543,8 @@ public class MatchService {
                 """,
                 req.homeScore(), req.awayScore(), resultType, req.winnerTeamId(), detailsJson, userId, matchId
         );
+        publishMatchUpdate(matchId, "MATCH_RESULT_UPDATED", updated);
+        return updated;
     }
 
     @Transactional
@@ -554,7 +577,14 @@ public class MatchService {
                 matchId, "{\"matchId\":\"" + matchId + "\",\"competitionId\":\"" + match.getCompetitionId() + "\"}"
         );
         writeAuditLog(verifierId, "MATCH_RESULT_VERIFIED", matchId);
+        publishMatchUpdate(matchId, "MATCH_RESULT_VERIFIED", rows.getFirst());
         return rows.getFirst();
+    }
+
+    private void publishMatchUpdate(UUID matchId, String updateType, Map<String, Object> payload) {
+        if (eventPublisher != null) {
+            eventPublisher.publishEvent(new MatchLiveUpdateEvent(matchId, updateType, payload));
+        }
     }
 
     @Transactional

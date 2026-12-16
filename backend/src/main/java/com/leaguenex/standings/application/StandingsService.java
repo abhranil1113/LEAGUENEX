@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.leaguenex.common.api.PageResponse;
 import com.leaguenex.common.exception.BusinessRuleException;
 import com.leaguenex.common.exception.ResourceNotFoundException;
+import com.leaguenex.common.websocket.WebSocketEvents.StandingsUpdatedEvent;
 import com.leaguenex.identity.application.ScopedAccessService;
 import com.leaguenex.standings.dto.StandingsDtos.AthleteRankingResponse;
 import com.leaguenex.standings.dto.StandingsDtos.RecalculateResponse;
@@ -23,8 +24,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -38,15 +41,27 @@ public class StandingsService {
     private final JdbcTemplate jdbcTemplate;
     private final ScopedAccessService scopedAccessService;
     private final ObjectMapper objectMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     public StandingsService(
             JdbcTemplate jdbcTemplate,
             ScopedAccessService scopedAccessService,
             ObjectMapper objectMapper
     ) {
+        this(jdbcTemplate, scopedAccessService, objectMapper, null);
+    }
+
+    @Autowired
+    public StandingsService(
+            JdbcTemplate jdbcTemplate,
+            ScopedAccessService scopedAccessService,
+            ObjectMapper objectMapper,
+            ApplicationEventPublisher eventPublisher
+    ) {
         this.jdbcTemplate = jdbcTemplate;
         this.scopedAccessService = scopedAccessService;
         this.objectMapper = objectMapper;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional(readOnly = true)
@@ -138,6 +153,9 @@ public class StandingsService {
         );
 
         List<StandingRowResponse> persisted = listStandings(competitionId, null, null);
+        if (eventPublisher != null) {
+            eventPublisher.publishEvent(new StandingsUpdatedEvent(competitionId, nextVersion, persisted.size(), Instant.now()));
+        }
         return new RecalculateResponse(competitionId, nextVersion, persisted.size(), persisted);
     }
 
