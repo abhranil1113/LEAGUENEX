@@ -1,0 +1,114 @@
+import React from 'react';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import {
+  Activity,
+  Bell,
+  Building2,
+  FolderLock,
+  LayoutDashboard,
+  Search,
+  Settings,
+  Shield,
+  Trophy,
+  User,
+  Users,
+} from 'lucide-react';
+import {
+  AuthProvider,
+  FileVaultPage,
+  ForgotPasswordPage,
+  LoginPage,
+  NavGroup,
+  NotificationsPage,
+  PortalBranding,
+  PortalLayout,
+  ProfilePage,
+  ProtectedRoute,
+  RegisterPage,
+  SearchPage,
+} from '@leaguenex/shared';
+import { SuperAdminDashboard } from './pages/SuperAdminDashboard';
+import { UsersAndRolesPage } from './pages/UsersAndRolesPage';
+import { OrganizationsAndSportsPage } from './pages/OrganizationsAndSportsPage';
+import { SystemOpsPage } from './pages/SystemOpsPage';
+
+const BRANDING: PortalBranding = {
+  appName: 'LEAGUENEX',
+  subtitle: 'Platform Admin Portal',
+  accentColor: '#f59e0b',
+  logoText: 'LX',
+};
+
+const NAV_GROUPS: NavGroup[] = [
+  {
+    id: 'main',
+    title: 'MAIN',
+    defaultOpen: true,
+    items: [
+      { to: '/', label: 'Dashboard', icon: <LayoutDashboard size={17} /> },
+      { to: '/profile', label: 'My Profile', icon: <User size={17} /> },
+      { to: '/search', label: 'Global Search', icon: <Search size={17} /> },
+      { to: '/notifications', label: 'Notifications', icon: <Bell size={17} /> },
+    ],
+  },
+  {
+    id: 'identity',
+    title: 'IDENTITY & ACCESS',
+    defaultOpen: true,
+    items: [
+      { to: '/users', label: 'Users & Roles', icon: <Users size={17} />, permission: 'IDENTITY_MANAGE' },
+    ],
+  },
+  {
+    id: 'platform',
+    title: 'PLATFORM CONFIG',
+    defaultOpen: true,
+    items: [
+      { to: '/orgs-sports', label: 'Orgs & Sports', icon: <Building2 size={17} />, permission: 'IDENTITY_MANAGE' },
+      { to: '/system-ops', label: 'Settings, Audit & Outbox', icon: <Settings size={17} />, permission: 'IDENTITY_MANAGE' },
+    ],
+  },
+  {
+    id: 'security',
+    title: 'FILES & GOVERNANCE',
+    defaultOpen: false,
+    items: [
+      { to: '/files', label: 'File Vault & Scan', icon: <FolderLock size={17} />, permission: 'IDENTITY_MANAGE' },
+    ],
+  },
+];
+
+function PortalFrame({ children }: { children: React.ReactNode }) {
+  return (
+    <ProtectedRoute>
+      <PortalLayout branding={BRANDING} groups={NAV_GROUPS}>
+        {children}
+      </PortalLayout>
+    </ProtectedRoute>
+  );
+}
+
+export function App() {
+  return (
+    <AuthProvider requiredRole="SUPER_ADMIN" storagePrefix="lx_super_admin">
+      <BrowserRouter>
+        <Routes>
+          <Route path="/login" element={<LoginPage branding={BRANDING} />} />
+          <Route path="/register" element={<RegisterPage branding={BRANDING} />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage branding={BRANDING} />} />
+
+          <Route path="/" element={<PortalFrame><SuperAdminDashboard /></PortalFrame>} />
+          <Route path="/profile" element={<PortalFrame><ProfilePage /></PortalFrame>} />
+          <Route path="/search" element={<PortalFrame><SearchPage /></PortalFrame>} />
+          <Route path="/notifications" element={<PortalFrame><NotificationsPage /></PortalFrame>} />
+          <Route path="/users" element={<PortalFrame><UsersAndRolesPage /></PortalFrame>} />
+          <Route path="/orgs-sports" element={<PortalFrame><OrganizationsAndSportsPage /></PortalFrame>} />
+          <Route path="/system-ops" element={<PortalFrame><SystemOpsPage /></PortalFrame>} />
+          <Route path="/files" element={<PortalFrame><FileVaultPage canScan /></PortalFrame>} />
+
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
+  );
+}

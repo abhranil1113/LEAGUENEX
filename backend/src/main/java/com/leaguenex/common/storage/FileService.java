@@ -132,13 +132,14 @@ public class FileService {
             throw new BusinessRuleException("Failed to read uploaded file");
         }
         String detectedMime = detectAndVerifyMime(ext, bytes);
-        String requestHash = sha256Hex(("POST:/files:" + ownerType + ":" + ownerId + ":" + rawFilename + ":" + sha256Hex(bytes)).getBytes(StandardCharsets.UTF_8));
+        String normalizedOwnerType = ownerType.trim().toUpperCase();
+        validateAndAuthorizeOwnerTarget(auth, normalizedOwnerType, ownerId);
+        String requestHash = sha256Hex(("POST:/files:" + normalizedOwnerType + ":" + ownerId + ":" + rawFilename + ":" + sha256Hex(bytes)).getBytes(StandardCharsets.UTF_8));
         FileUploadResponse existing = checkExistingIdempotency(idempotencyKey, requestHash);
         if (existing != null) {
             return existing;
         }
 
-        String normalizedOwnerType = ownerType.trim().toUpperCase();
         String sanitizedName = rawFilename.replaceAll("[^a-zA-Z0-9._-]", "_");
         String storageKey = normalizedOwnerType.toLowerCase() + "/" + (ownerId != null ? ownerId : "general")
                 + "/" + UUID.randomUUID() + "_" + sanitizedName;
@@ -180,8 +181,8 @@ public class FileService {
         if ("INFECTED".equals(entity.getVirusScanStatus())) {
             throw new BusinessRuleException("File failed malware scan and cannot be downloaded");
         }
-        if (!"CLEAN".equals(entity.getVirusScanStatus()) && !"SKIPPED".equals(entity.getVirusScanStatus())) {
-            throw new BusinessRuleException("File is pending malware scan and cannot be downloaded yet");
+        if (!"CLEAN".equals(entity.getVirusScanStatus())) {
+            throw new BusinessRuleException("File has not passed malware scan and cannot be downloaded");
         }
         Resource resource = storageService.loadAsResource(entity.getStorageKey());
         return new DownloadableFile(entity, resource);
@@ -199,8 +200,7 @@ public class FileService {
 
     @Transactional
     public ScanStatusResponse scan(Authentication auth, UUID fileId) {
-        FileUpload entity = fileUploadRepository.findById(fileId)
-                .orElseThrow(() -> new ResourceNotFoundException("File not found"));
+        FileUpload entity = requireAuthorizedFile(auth, fileId);
         Resource resource = storageService.loadAsResource(entity.getStorageKey());
         byte[] bytes;
         try {
@@ -225,9 +225,8 @@ public class FileService {
     }
 
     @Transactional(readOnly = true)
-    public ScanStatusResponse getScanStatus(UUID fileId) {
-        FileUpload entity = fileUploadRepository.findById(fileId)
-                .orElseThrow(() -> new ResourceNotFoundException("File not found"));
+    public ScanStatusResponse getScanStatus(Authentication auth, UUID fileId) {
+        FileUpload entity = requireAuthorizedFile(auth, fileId);
         return new ScanStatusResponse(entity.getId(), entity.getVirusScanStatus(), entity.getVirusScannedAt());
     }
 
@@ -238,55 +237,77 @@ public class FileService {
         if (scopedAccessService.isSuperAdmin(userId) || userId.equals(entity.getUploadedBy())) {
             return entity;
         }
-        boolean hasIdentityManage = auth.getAuthorities().stream()
-                .anyMatch(a -> "IDENTITY_MANAGE".equals(a.getAuthority()));
-        if (hasIdentityManage) {
-            return entity;
+        authorizeOwnerScope(auth, entity.getOwnerType(), entity.getOwnerId());
+        return entity;
+    }
+
+    private void validateAndAuthorizeOwnerTarget(Authentication auth, String ownerType, UUID ownerId) {
+        if ("GENERAL".equals(ownerType)) {
+            return;
         }
-        if ("ATHLETE_DOCUMENT".equals(entity.getOwnerType()) && entity.getOwnerId() != null) {
-            scopedAccessService.requireAthleteAccess(auth, entity.getOwnerId());
-            return entity;
+        if (!Set.of("ATHLETE_DOCUMENT", "CLUB", "TEAM", "LEAGUE", "COMPETITION", "CONTRACT").contains(ownerType)) {
+            throw new BusinessRuleException("Unsupported file ownerType: " + ownerType);
         }
-        if ("CLUB".equals(entity.getOwnerType()) && entity.getOwnerId() != null) {
-            List<UUID> orgIds = jdbcTemplate.queryForList("SELECT organization_id FROM clubs WHERE id = ?", UUID.class, entity.getOwnerId());
-            if (!orgIds.isEmpty()) {
-                scopedAccessService.requireClubAccess(auth, entity.getOwnerId(), orgIds.getFirst());
-                return entity;
+        if (ownerId == null) {
+            throw new BusinessRuleException("ownerId is required for ownerType " + ownerType);
+        }
+        authorizeOwnerScope(auth, ownerType, ownerId);
+    }
+
+    private void authorizeOwnerScope(Authentication auth, String ownerType, UUID ownerId) {
+        UUID userId = scopedAccessService.currentUserId(auth);
+        if (scopedAccessService.isSuperAdmin(userId)) {
+            return;
+        }
+        if ("ATHLETE_DOCUMENT".equals(ownerType) && ownerId != null) {
+            scopedAccessService.requireAthleteAccess(auth, ownerId);
+            return;
+        }
+        if ("CLUB".equals(ownerType) && ownerId != null) {
+            List<UUID> orgIds = jdbcTemplate.queryForList("SELECT organization_id FROM clubs WHERE id = ?", UUID.class, ownerId);
+            if (orgIds.isEmpty()) {
+                throw new ResourceNotFoundException("Club not found: " + ownerId);
             }
+            scopedAccessService.requireClubAccess(auth, ownerId, orgIds.getFirst());
+            return;
         }
-        if ("TEAM".equals(entity.getOwnerType()) && entity.getOwnerId() != null) {
+        if ("TEAM".equals(ownerType) && ownerId != null) {
             List<Map<String, Object>> rows = jdbcTemplate.queryForList(
                     "SELECT t.club_id, c.organization_id FROM teams t JOIN clubs c ON c.id = t.club_id WHERE t.id = ?",
-                    entity.getOwnerId());
-            if (!rows.isEmpty()) {
-                scopedAccessService.requireTeamAccess(auth, entity.getOwnerId(),
-                        (UUID) rows.getFirst().get("club_id"), (UUID) rows.getFirst().get("organization_id"));
-                return entity;
+                    ownerId);
+            if (rows.isEmpty()) {
+                throw new ResourceNotFoundException("Team not found: " + ownerId);
             }
+            scopedAccessService.requireTeamAccess(auth, ownerId,
+                    (UUID) rows.getFirst().get("club_id"), (UUID) rows.getFirst().get("organization_id"));
+            return;
         }
-        if ("LEAGUE".equals(entity.getOwnerType()) && entity.getOwnerId() != null) {
-            List<UUID> orgIds = jdbcTemplate.queryForList("SELECT organization_id FROM leagues WHERE id = ?", UUID.class, entity.getOwnerId());
-            if (!orgIds.isEmpty()) {
-                scopedAccessService.requireLeagueAccess(auth, entity.getOwnerId(), orgIds.getFirst());
-                return entity;
+        if ("LEAGUE".equals(ownerType) && ownerId != null) {
+            List<UUID> orgIds = jdbcTemplate.queryForList("SELECT organization_id FROM leagues WHERE id = ?", UUID.class, ownerId);
+            if (orgIds.isEmpty()) {
+                throw new ResourceNotFoundException("League not found: " + ownerId);
             }
+            scopedAccessService.requireLeagueAccess(auth, ownerId, orgIds.getFirst());
+            return;
         }
-        if ("COMPETITION".equals(entity.getOwnerType()) && entity.getOwnerId() != null) {
+        if ("COMPETITION".equals(ownerType) && ownerId != null) {
             List<Map<String, Object>> rows = jdbcTemplate.queryForList(
                     "SELECT l.id AS league_id, l.organization_id FROM competitions c JOIN leagues l ON l.id = c.league_id WHERE c.id = ?",
-                    entity.getOwnerId());
-            if (!rows.isEmpty()) {
-                scopedAccessService.requireLeagueAccess(auth,
-                        (UUID) rows.getFirst().get("league_id"), (UUID) rows.getFirst().get("organization_id"));
-                return entity;
+                    ownerId);
+            if (rows.isEmpty()) {
+                throw new ResourceNotFoundException("Competition not found: " + ownerId);
             }
+            scopedAccessService.requireLeagueAccess(auth,
+                    (UUID) rows.getFirst().get("league_id"), (UUID) rows.getFirst().get("organization_id"));
+            return;
         }
-        if ("CONTRACT".equals(entity.getOwnerType()) && entity.getOwnerId() != null) {
-            List<UUID> athleteIds = jdbcTemplate.queryForList("SELECT athlete_id FROM player_contracts WHERE id = ?", UUID.class, entity.getOwnerId());
-            if (!athleteIds.isEmpty()) {
-                scopedAccessService.requireAthleteAccess(auth, athleteIds.getFirst());
-                return entity;
+        if ("CONTRACT".equals(ownerType) && ownerId != null) {
+            List<UUID> athleteIds = jdbcTemplate.queryForList("SELECT athlete_id FROM player_contracts WHERE id = ?", UUID.class, ownerId);
+            if (athleteIds.isEmpty()) {
+                throw new ResourceNotFoundException("Contract not found: " + ownerId);
             }
+            scopedAccessService.requireAthleteAccess(auth, athleteIds.getFirst());
+            return;
         }
         throw new UnauthorizedOperationException("Access denied to file");
     }

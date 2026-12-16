@@ -89,7 +89,7 @@ public class FileController {
     @GetMapping("/{fileId}/scan-status")
     @PreAuthorize("hasAuthority('IDENTITY_MANAGE')")
     @Operation(summary = "Get file scan status", description = "Returns virus_scan_status and virus_scanned_at")
-    public ApiResponse<ScanStatusResponse> getScanStatus(@PathVariable UUID fileId) {
-        return ApiResponse.ok(fileService.getScanStatus(fileId));
+    public ApiResponse<ScanStatusResponse> getScanStatus(Authentication auth, @PathVariable UUID fileId) {
+        return ApiResponse.ok(fileService.getScanStatus(auth, fileId));
     }
 }

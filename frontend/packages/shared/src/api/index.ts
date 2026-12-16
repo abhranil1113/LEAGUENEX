@@ -1,0 +1,30 @@
+import type { AxiosInstance } from 'axios';
+import { createAuthApi } from './modules/auth.api';
+import { createIdentityApi } from './modules/identity.api';
+import { createOrganizationSportApi } from './modules/organizationSport.api';
+import { createLeagueApi } from './modules/league.api';
+import { createClubTeamApi } from './modules/clubTeam.api';
+import { createAthleteApi } from './modules/athlete.api';
+import { createRegistrationContractTransferApi } from './modules/registrationContractTransfer.api';
+import { createCompetitionVenueFixtureApi } from './modules/competitionVenueFixture.api';
+import { createMatchStandingsApi } from './modules/matchStandings.api';
+import { createDisciplineNotificationAnalyticsApi } from './modules/disciplineNotificationAnalytics.api';
+import { createOperationsApi } from './modules/operations.api';
+
+export function createLeaguenexApi(http: AxiosInstance) {
+  return {
+    auth: createAuthApi(http),
+    identity: createIdentityApi(http),
+    orgSport: createOrganizationSportApi(http),
+    league: createLeagueApi(http),
+    clubTeam: createClubTeamApi(http),
+    athlete: createAthleteApi(http),
+    regContractTransfer: createRegistrationContractTransferApi(http),
+    compVenueFixture: createCompetitionVenueFixtureApi(http),
+    matchStandings: createMatchStandingsApi(http),
+    disciplineNotifyAnalytics: createDisciplineNotificationAnalyticsApi(http),
+    ops: createOperationsApi(http),
+  };
+}
+
+export type LeaguenexApi = ReturnType<typeof createLeaguenexApi>;

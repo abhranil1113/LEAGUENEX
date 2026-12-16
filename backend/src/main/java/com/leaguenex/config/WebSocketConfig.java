@@ -22,7 +22,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     public WebSocketConfig(
             WebSocketJwtHandshakeInterceptor handshakeInterceptor,
             WebSocketAuthChannelInterceptor authChannelInterceptor,
-            @Value("${leaguenex.cors.allowed-origins:http://localhost:5173}") String allowedOriginsCsv
+            @Value("${leaguenex.cors.allowed-origins:http://localhost:5173,http://localhost:5174,http://localhost:5175,http://localhost:5176,http://localhost:5177,http://localhost:5178}") String allowedOriginsCsv
     ) {
         this.handshakeInterceptor = handshakeInterceptor;
         this.authChannelInterceptor = authChannelInterceptor;

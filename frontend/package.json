@@ -1,0 +1,48 @@
+{
+  "name": "leaguenex-frontend-workspace",
+  "private": true,
+  "workspaces": [
+    "packages/shared",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:super-admin": "npm --workspace=@leaguenex/super-admin run dev",
+    "dev:league-admin": "npm --workspace=@leaguenex/league-admin run dev",
+    "dev:club-admin": "npm --workspace=@leaguenex/club-admin run dev",
+    "dev:coach": "npm --workspace=@leaguenex/coach run dev",
+    "dev:athlete": "npm --workspace=@leaguenex/athlete run dev",
+    "dev:referee": "npm --workspace=@leaguenex/referee run dev",
+    "dev:all": "concurrently -n SUPER,LEAGUE,CLUB,COACH,ATHLETE,REFEREE -c yellow,blue,green,magenta,cyan,red \"npm run dev:super-admin\" \"npm run dev:league-admin\" \"npm run dev:club-admin\" \"npm run dev:coach\" \"npm run dev:athlete\" \"npm run dev:referee\"",
+    "build:super-admin": "npm --workspace=@leaguenex/super-admin run build",
+    "build:league-admin": "npm --workspace=@leaguenex/league-admin run build",
+    "build:club-admin": "npm --workspace=@leaguenex/club-admin run build",
+    "build:coach": "npm --workspace=@leaguenex/coach run build",
+    "build:athlete": "npm --workspace=@leaguenex/athlete run build",
+    "build:referee": "npm --workspace=@leaguenex/referee run build",
+    "build:all": "npm run build:super-admin && npm run build:league-admin && npm run build:club-admin && npm run build:coach && npm run build:athlete && npm run build:referee",
+    "typecheck": "npm --workspace=@leaguenex/shared run typecheck && npm --workspace=@leaguenex/super-admin run typecheck && npm --workspace=@leaguenex/league-admin run typecheck && npm --workspace=@leaguenex/club-admin run typecheck && npm --workspace=@leaguenex/coach run typecheck && npm --workspace=@leaguenex/athlete run typecheck && npm --workspace=@leaguenex/referee run typecheck",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@stomp/stompjs": "^7.0.0",
+    "axios": "^1.7.9",
+    "lucide-react": "^0.468.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.28.0",
+    "sockjs-client": "^1.6.1"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "^6.6.3",
+    "@testing-library/react": "^16.1.0",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@types/sockjs-client": "^1.5.4",
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.0",
+    "jsdom": "^25.0.1",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.3",
+    "vitest": "^2.1.8"
+  }
+}

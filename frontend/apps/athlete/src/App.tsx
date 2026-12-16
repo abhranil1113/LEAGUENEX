@@ -1,0 +1,82 @@
+import React from 'react';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { Award, Bell, LayoutDashboard, Search, Trophy, User } from 'lucide-react';
+import {
+  AuthProvider,
+  ForgotPasswordPage,
+  LoginPage,
+  NavGroup,
+  NotificationsPage,
+  PortalBranding,
+  PortalLayout,
+  ProfilePage,
+  ProtectedRoute,
+  RegisterPage,
+  SearchPage,
+  StandingsRankingsPage,
+} from '@leaguenex/shared';
+import { AthleteDashboard } from './pages/AthleteDashboard';
+import { AthleteSelfServicePage } from './pages/AthleteSelfServicePage';
+
+const BRANDING: PortalBranding = {
+  appName: 'LEAGUENEX',
+  subtitle: 'Athlete Self-Service Portal',
+  accentColor: '#0891b2',
+  logoText: 'AT',
+};
+
+const NAV_GROUPS: NavGroup[] = [
+  {
+    id: 'main',
+    title: 'MAIN',
+    defaultOpen: true,
+    items: [
+      { to: '/', label: 'Dashboard', icon: <LayoutDashboard size={17} /> },
+      { to: '/profile', label: 'Account & Sessions', icon: <User size={17} /> },
+      { to: '/notifications', label: 'Notifications', icon: <Bell size={17} /> },
+    ],
+  },
+  {
+    id: 'career',
+    title: 'MY CAREER',
+    defaultOpen: true,
+    items: [
+      { to: '/athlete-career', label: 'Athlete Profile & History', icon: <Award size={17} />, permission: 'ATHLETE_READ' },
+      { to: '/standings', label: 'Standings & Rankings', icon: <Trophy size={17} /> },
+      { to: '/search', label: 'Search', icon: <Search size={17} /> },
+    ],
+  },
+];
+
+function PortalFrame({ children }: { children: React.ReactNode }) {
+  return (
+    <ProtectedRoute>
+      <PortalLayout branding={BRANDING} groups={NAV_GROUPS}>
+        {children}
+      </PortalLayout>
+    </ProtectedRoute>
+  );
+}
+
+export function App() {
+  return (
+    <AuthProvider requiredRole="ATHLETE" storagePrefix="lx_athlete">
+      <BrowserRouter>
+        <Routes>
+          <Route path="/login" element={<LoginPage branding={BRANDING} />} />
+          <Route path="/register" element={<RegisterPage branding={BRANDING} />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage branding={BRANDING} />} />
+
+          <Route path="/" element={<PortalFrame><AthleteDashboard /></PortalFrame>} />
+          <Route path="/profile" element={<PortalFrame><ProfilePage /></PortalFrame>} />
+          <Route path="/notifications" element={<PortalFrame><NotificationsPage /></PortalFrame>} />
+          <Route path="/athlete-career" element={<PortalFrame><AthleteSelfServicePage /></PortalFrame>} />
+          <Route path="/standings" element={<PortalFrame><StandingsRankingsPage /></PortalFrame>} />
+          <Route path="/search" element={<PortalFrame><SearchPage /></PortalFrame>} />
+
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
+  );
+}

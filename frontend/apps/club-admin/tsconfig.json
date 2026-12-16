@@ -1,0 +1,7 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "paths": { "@leaguenex/shared": ["../../packages/shared/src/index.ts"] }
+  },
+  "include": ["src", "../../packages/shared/src"]
+}

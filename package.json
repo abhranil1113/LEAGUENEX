@@ -1,0 +1,17 @@
+{
+  "name": "leaguenex-monorepo",
+  "private": true,
+  "scripts": {
+    "install:frontend": "npm --prefix frontend install",
+    "dev:super-admin": "npm --prefix frontend --workspace=@leaguenex/super-admin run dev",
+    "dev:league-admin": "npm --prefix frontend --workspace=@leaguenex/league-admin run dev",
+    "dev:club-admin": "npm --prefix frontend --workspace=@leaguenex/club-admin run dev",
+    "dev:coach": "npm --prefix frontend --workspace=@leaguenex/coach run dev",
+    "dev:athlete": "npm --prefix frontend --workspace=@leaguenex/athlete run dev",
+    "dev:referee": "npm --prefix frontend --workspace=@leaguenex/referee run dev",
+    "dev:all": "npm --prefix frontend run dev:all",
+    "build:all": "npm --prefix frontend run build:all",
+    "typecheck": "npm --prefix frontend run typecheck",
+    "test": "npm --prefix frontend run test"
+  }
+}
