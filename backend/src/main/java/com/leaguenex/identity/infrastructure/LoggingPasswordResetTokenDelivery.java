@@ -4,9 +4,11 @@ import com.leaguenex.identity.application.PasswordResetTokenDelivery;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.stereotype.Component;
 
 @Component
+@ConditionalOnMissingBean(name = "smtpPasswordResetTokenDelivery")
 public class LoggingPasswordResetTokenDelivery implements PasswordResetTokenDelivery {
 
     private static final Logger log = LoggerFactory.getLogger(LoggingPasswordResetTokenDelivery.class);

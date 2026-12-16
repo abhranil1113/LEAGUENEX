@@ -1,0 +1,32 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: leaguenex-frontend
+  namespace: leaguenex
+  labels:
+    app: leaguenex-frontend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: leaguenex-frontend
+  template:
+    metadata:
+      labels:
+        app: leaguenex-frontend
+    spec:
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: frontend
+          image: leaguenex-frontend:0.1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 80
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"

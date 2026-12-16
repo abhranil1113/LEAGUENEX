@@ -14,6 +14,8 @@ import com.leaguenex.identity.dto.AuthDtos.SessionResponse;
 import com.leaguenex.identity.dto.AuthDtos.UpdateProfileRequest;
 import com.leaguenex.identity.dto.AuthDtos.UserPreferencesDto;
 import com.leaguenex.identity.dto.AuthDtos.UserSummary;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -46,6 +48,8 @@ public class AuthController {
     }
 
     @PostMapping("/register")
+    @SecurityRequirements
+    @Operation(summary = "Register user", description = "Creates an active user account and returns access + refresh tokens")
     public ResponseEntity<ApiResponse<AuthResponse>> register(@Valid @RequestBody RegisterRequest request) {
         AuthResponse auth = authService.register(request);
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -54,6 +58,8 @@ public class AuthController {
     }
 
     @PostMapping("/login")
+    @SecurityRequirements
+    @Operation(summary = "Login", description = "Authenticates email/password with rate limiting and issues JWT + refresh token")
     public ResponseEntity<ApiResponse<AuthResponse>> login(@Valid @RequestBody LoginRequest request, HttpServletRequest httpRequest) {
         String ip = httpRequest.getRemoteAddr();
         String userAgent = httpRequest.getHeader("User-Agent");
@@ -64,6 +70,8 @@ public class AuthController {
     }
 
     @PostMapping("/refresh")
+    @SecurityRequirements
+    @Operation(summary = "Refresh access token", description = "Rotates refresh token atomically with reuse detection")
     public ResponseEntity<ApiResponse<AuthResponse>> refresh(@Valid @RequestBody RefreshRequest request) {
         AuthResponse auth = authService.refresh(request.refreshToken());
         return ResponseEntity.ok()
@@ -72,18 +80,24 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
+    @SecurityRequirements
+    @Operation(summary = "Logout", description = "Revokes the supplied refresh token")
     public ApiResponse<Void> logout(@Valid @RequestBody LogoutRequest request) {
         authService.logout(request.refreshToken());
         return ApiResponse.okMessage("Logged out");
     }
 
     @PostMapping("/forgot-password")
+    @SecurityRequirements
+    @Operation(summary = "Request password reset", description = "Generates an out-of-band password reset token without enumerating accounts")
     public ApiResponse<Void> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request, HttpServletRequest httpRequest) {
         authService.forgotPassword(request.email(), httpRequest.getRemoteAddr());
         return ApiResponse.okMessage("If the email exists, a reset token has been generated");
     }
 
     @PostMapping("/reset-password")
+    @SecurityRequirements
+    @Operation(summary = "Reset password", description = "Consumes a valid reset token atomically and revokes all active sessions")
     public ApiResponse<Void> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
         authService.resetPassword(request.token(), request.newPassword());
         return ApiResponse.okMessage("Password reset successful");

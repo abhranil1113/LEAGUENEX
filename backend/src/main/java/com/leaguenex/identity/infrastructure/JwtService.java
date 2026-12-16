@@ -29,6 +29,8 @@ public class JwtService {
     public String generateAccessToken(UUID userId, String email, List<String> roles, List<String> permissions) {
         Instant now = Instant.now();
         return Jwts.builder()
+                .id(UUID.randomUUID().toString())
+                .issuer("leaguenex")
                 .subject(userId.toString())
                 .claim("email", email)
                 .claim("roles", roles)

@@ -1,8 +1,12 @@
 package com.leaguenex.common.storage;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.leaguenex.common.exception.BusinessRuleException;
+import com.leaguenex.common.exception.ConflictException;
 import com.leaguenex.common.exception.ResourceNotFoundException;
 import com.leaguenex.common.exception.UnauthorizedOperationException;
+import com.leaguenex.common.storage.MalwareScanner.ScanOutcome;
+import com.leaguenex.common.storage.MalwareScanner.ScanResult;
 import com.leaguenex.identity.application.ScopedAccessService;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -14,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.Resource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.Authentication;
@@ -40,6 +45,8 @@ public class FileService {
     private final FileStorageService storageService;
     private final ScopedAccessService scopedAccessService;
     private final JdbcTemplate jdbcTemplate;
+    private final MalwareScanner malwareScanner;
+    private final ObjectMapper objectMapper;
 
     public FileService(
             FileUploadRepository fileUploadRepository,
@@ -47,10 +54,25 @@ public class FileService {
             ScopedAccessService scopedAccessService,
             JdbcTemplate jdbcTemplate
     ) {
+        this(fileUploadRepository, storageService, scopedAccessService, jdbcTemplate,
+                new UnavailableMalwareScanner(), new ObjectMapper());
+    }
+
+    @Autowired
+    public FileService(
+            FileUploadRepository fileUploadRepository,
+            FileStorageService storageService,
+            ScopedAccessService scopedAccessService,
+            JdbcTemplate jdbcTemplate,
+            MalwareScanner malwareScanner,
+            ObjectMapper objectMapper
+    ) {
         this.fileUploadRepository = fileUploadRepository;
         this.storageService = storageService;
         this.scopedAccessService = scopedAccessService;
         this.jdbcTemplate = jdbcTemplate;
+        this.malwareScanner = malwareScanner;
+        this.objectMapper = objectMapper;
     }
 
     public record FileUploadResponse(
@@ -110,7 +132,11 @@ public class FileService {
             throw new BusinessRuleException("Failed to read uploaded file");
         }
         String detectedMime = detectAndVerifyMime(ext, bytes);
-        checkAndRecordIdempotency(userId, idempotencyKey, "POST:/files:" + ownerType + ":" + rawFilename + ":" + bytes.length);
+        String requestHash = sha256Hex(("POST:/files:" + ownerType + ":" + ownerId + ":" + rawFilename + ":" + sha256Hex(bytes)).getBytes(StandardCharsets.UTF_8));
+        FileUploadResponse existing = checkExistingIdempotency(idempotencyKey, requestHash);
+        if (existing != null) {
+            return existing;
+        }
 
         String normalizedOwnerType = ownerType.trim().toUpperCase();
         String sanitizedName = rawFilename.replaceAll("[^a-zA-Z0-9._-]", "_");
@@ -132,8 +158,10 @@ public class FileService {
             entity.setUploadedBy(userId);
             entity = fileUploadRepository.save(entity);
 
+            FileUploadResponse response = toResponse(entity);
+            recordIdempotency(userId, idempotencyKey, requestHash, response);
             writeAuditLog(userId, "FILE_UPLOADED", entity.getId());
-            return toResponse(entity);
+            return response;
         } catch (RuntimeException ex) {
             storageService.delete(storageKey);
             throw ex;
@@ -150,7 +178,10 @@ public class FileService {
     public DownloadableFile download(Authentication auth, UUID fileId) {
         FileUpload entity = requireAuthorizedFile(auth, fileId);
         if ("INFECTED".equals(entity.getVirusScanStatus())) {
-            throw new BusinessRuleException("File failed virus scan and cannot be downloaded");
+            throw new BusinessRuleException("File failed malware scan and cannot be downloaded");
+        }
+        if (!"CLEAN".equals(entity.getVirusScanStatus()) && !"SKIPPED".equals(entity.getVirusScanStatus())) {
+            throw new BusinessRuleException("File is pending malware scan and cannot be downloaded yet");
         }
         Resource resource = storageService.loadAsResource(entity.getStorageKey());
         return new DownloadableFile(entity, resource);
@@ -171,18 +202,23 @@ public class FileService {
         FileUpload entity = fileUploadRepository.findById(fileId)
                 .orElseThrow(() -> new ResourceNotFoundException("File not found"));
         Resource resource = storageService.loadAsResource(entity.getStorageKey());
-        boolean valid;
+        byte[] bytes;
         try {
-            byte[] bytes = resource.getInputStream().readAllBytes();
-            String ext = extractExtension(entity.getOriginalFilename() != null ? entity.getOriginalFilename() : "");
-            detectAndVerifyMime(ext, bytes);
-            valid = true;
-        } catch (Exception ex) {
-            valid = false;
+            bytes = resource.getInputStream().readAllBytes();
+        } catch (IOException ex) {
+            throw new BusinessRuleException("Unable to read stored file for scanning");
         }
 
-        entity.setVirusScanStatus(valid ? "CLEAN" : "INFECTED");
-        entity.setVirusScannedAt(Instant.now());
+        ScanResult result = malwareScanner.scan(bytes, entity.getOriginalFilename());
+        if (result.outcome() == ScanOutcome.CLEAN) {
+            entity.setVirusScanStatus("CLEAN");
+            entity.setVirusScannedAt(Instant.now());
+        } else if (result.outcome() == ScanOutcome.INFECTED) {
+            entity.setVirusScanStatus("INFECTED");
+            entity.setVirusScannedAt(Instant.now());
+        } else {
+            entity.setVirusScanStatus("PENDING");
+        }
         entity = fileUploadRepository.save(entity);
         writeAuditLog(scopedAccessService.currentUserId(auth), "FILE_SCANNED_" + entity.getVirusScanStatus(), fileId);
         return new ScanStatusResponse(entity.getId(), entity.getVirusScanStatus(), entity.getVirusScannedAt());
@@ -211,6 +247,47 @@ public class FileService {
             scopedAccessService.requireAthleteAccess(auth, entity.getOwnerId());
             return entity;
         }
+        if ("CLUB".equals(entity.getOwnerType()) && entity.getOwnerId() != null) {
+            List<UUID> orgIds = jdbcTemplate.queryForList("SELECT organization_id FROM clubs WHERE id = ?", UUID.class, entity.getOwnerId());
+            if (!orgIds.isEmpty()) {
+                scopedAccessService.requireClubAccess(auth, entity.getOwnerId(), orgIds.getFirst());
+                return entity;
+            }
+        }
+        if ("TEAM".equals(entity.getOwnerType()) && entity.getOwnerId() != null) {
+            List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                    "SELECT t.club_id, c.organization_id FROM teams t JOIN clubs c ON c.id = t.club_id WHERE t.id = ?",
+                    entity.getOwnerId());
+            if (!rows.isEmpty()) {
+                scopedAccessService.requireTeamAccess(auth, entity.getOwnerId(),
+                        (UUID) rows.getFirst().get("club_id"), (UUID) rows.getFirst().get("organization_id"));
+                return entity;
+            }
+        }
+        if ("LEAGUE".equals(entity.getOwnerType()) && entity.getOwnerId() != null) {
+            List<UUID> orgIds = jdbcTemplate.queryForList("SELECT organization_id FROM leagues WHERE id = ?", UUID.class, entity.getOwnerId());
+            if (!orgIds.isEmpty()) {
+                scopedAccessService.requireLeagueAccess(auth, entity.getOwnerId(), orgIds.getFirst());
+                return entity;
+            }
+        }
+        if ("COMPETITION".equals(entity.getOwnerType()) && entity.getOwnerId() != null) {
+            List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                    "SELECT l.id AS league_id, l.organization_id FROM competitions c JOIN leagues l ON l.id = c.league_id WHERE c.id = ?",
+                    entity.getOwnerId());
+            if (!rows.isEmpty()) {
+                scopedAccessService.requireLeagueAccess(auth,
+                        (UUID) rows.getFirst().get("league_id"), (UUID) rows.getFirst().get("organization_id"));
+                return entity;
+            }
+        }
+        if ("CONTRACT".equals(entity.getOwnerType()) && entity.getOwnerId() != null) {
+            List<UUID> athleteIds = jdbcTemplate.queryForList("SELECT athlete_id FROM player_contracts WHERE id = ?", UUID.class, entity.getOwnerId());
+            if (!athleteIds.isEmpty()) {
+                scopedAccessService.requireAthleteAccess(auth, athleteIds.getFirst());
+                return entity;
+            }
+        }
         throw new UnauthorizedOperationException("Access denied to file");
     }
 
@@ -235,21 +312,42 @@ public class FileService {
         return EXTENSION_TO_MIME.getOrDefault(ext, "application/octet-stream");
     }
 
-    private void checkAndRecordIdempotency(UUID userId, String key, String signature) {
+    private FileUploadResponse checkExistingIdempotency(String key, String requestHash) {
+        if (key == null || key.isBlank()) return null;
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                "SELECT request_hash, response_body::text AS response_body FROM api_idempotency_keys WHERE idempotency_key = ? AND expires_at > now()",
+                key);
+        if (rows.isEmpty()) return null;
+        String storedHash = (String) rows.getFirst().get("request_hash");
+        if (!requestHash.equals(storedHash)) {
+            throw new ConflictException("Idempotency-Key reused with a different request payload");
+        }
+        String bodyJson = (String) rows.getFirst().get("response_body");
+        if (bodyJson != null && !bodyJson.isBlank()) {
+            try {
+                return objectMapper.readValue(bodyJson, FileUploadResponse.class);
+            } catch (Exception ignored) {
+                // Fall through if stored response body cannot be deserialized
+            }
+        }
+        throw new ConflictException("Duplicate request in progress for Idempotency-Key: " + key);
+    }
+
+    private void recordIdempotency(UUID userId, String key, String requestHash, FileUploadResponse response) {
         if (key == null || key.isBlank()) return;
-        List<String> existing = jdbcTemplate.queryForList(
-                "SELECT request_hash FROM api_idempotency_keys WHERE idempotency_key = ? AND expires_at > now()",
-                String.class, key);
-        if (!existing.isEmpty()) {
-            throw new BusinessRuleException("Duplicate request for Idempotency-Key: " + key);
+        String jsonBody;
+        try {
+            jsonBody = objectMapper.writeValueAsString(response);
+        } catch (Exception ex) {
+            jsonBody = null;
         }
         jdbcTemplate.update(
                 """
-                INSERT INTO api_idempotency_keys (idempotency_key, user_id, request_hash, response_status, expires_at)
-                VALUES (?, ?, ?, 200, now() + interval '24 hours')
+                INSERT INTO api_idempotency_keys (idempotency_key, user_id, request_hash, response_status, response_body, expires_at)
+                VALUES (?, ?, ?, 201, ?::jsonb, now() + interval '24 hours')
                 ON CONFLICT (idempotency_key) DO NOTHING
                 """,
-                key, userId, sha256Hex(signature.getBytes(StandardCharsets.UTF_8))
+                key, userId, requestHash, jsonBody
         );
     }
 

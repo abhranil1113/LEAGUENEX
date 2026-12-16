@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: leaguenex-backend
+  namespace: leaguenex
+  labels:
+    app: leaguenex-backend
+spec:
+  type: ClusterIP
+  selector:
+    app: leaguenex-backend
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080

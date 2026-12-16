@@ -42,7 +42,7 @@ class SearchControllerTest {
     @Test
     void searchRequiresAuthentication() throws Exception {
         mockMvc.perform(get("/api/v1/search").param("q", "mumbai"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -68,12 +68,12 @@ class SearchControllerTest {
 
     @Test
     @WithMockUser(authorities = {"LEAGUE_READ"})
-    void searchInvalidQueryReturns400() throws Exception {
+    void searchInvalidQueryReturns422() throws Exception {
         when(searchService.search(any(), eq("x"), any(), any(), anyInt(), anyInt(), any()))
                 .thenThrow(new BusinessRuleException("Search query must be between 2 and 100 characters"));
 
         mockMvc.perform(get("/api/v1/search").param("q", "x"))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isUnprocessableEntity());
     }
 
     @Test

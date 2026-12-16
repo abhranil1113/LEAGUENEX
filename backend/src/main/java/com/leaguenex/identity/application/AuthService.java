@@ -89,6 +89,7 @@ public class AuthService {
     @Transactional
     public AuthResponse login(LoginRequest request, String ipAddress, String userAgent) {
         String normalizedEmail = request.email().trim().toLowerCase();
+        enforceLoginRateLimit(normalizedEmail, ipAddress);
         User user = userRepository.findActiveByEmail(normalizedEmail).orElse(null);
 
         if (user == null || !passwordEncoder.matches(request.password(), user.getPasswordHash())) {
@@ -109,11 +110,16 @@ public class AuthService {
 
     @Transactional
     public AuthResponse refresh(String rawRefreshToken) {
-        RefreshToken existing = refreshTokenRepository.findByTokenHash(sha256(rawRefreshToken))
+        RefreshToken existing = refreshTokenRepository.findByTokenHashForUpdate(sha256(rawRefreshToken))
                 .orElseThrow(() -> new UnauthorizedOperationException("Invalid refresh token"));
 
-        if (existing.getRevokedAt() != null || existing.getExpiresAt().isBefore(Instant.now())) {
-            throw new UnauthorizedOperationException("Refresh token expired or revoked");
+        if (existing.getRevokedAt() != null) {
+            // Reuse detection: revoke all active sessions for this user immediately
+            refreshTokenRepository.revokeAllForUser(existing.getUserId(), Instant.now());
+            throw new UnauthorizedOperationException("Refresh token reuse detected; all sessions revoked");
+        }
+        if (existing.getExpiresAt().isBefore(Instant.now())) {
+            throw new UnauthorizedOperationException("Refresh token expired");
         }
 
         User user = userRepository.findById(existing.getUserId())
@@ -141,7 +147,11 @@ public class AuthService {
 
     @Transactional
     public void forgotPassword(String email, String ipAddress) {
-        userRepository.findActiveByEmail(email.trim().toLowerCase()).ifPresent(user -> {
+        String normalizedEmail = email.trim().toLowerCase();
+        if (isPasswordResetRateLimited(normalizedEmail, ipAddress)) {
+            return;
+        }
+        userRepository.findActiveByEmail(normalizedEmail).ifPresent(user -> {
             String rawToken = generateOpaqueToken();
             jdbcTemplate.update(
                     "INSERT INTO password_reset_tokens (user_id, token_hash, expires_at, requested_ip) VALUES (?, ?, ?, ?::inet)",
@@ -157,21 +167,21 @@ public class AuthService {
     @Transactional
     public void resetPassword(String rawToken, String newPassword) {
         String tokenHash = sha256(rawToken);
-        List<UUID> userIds = jdbcTemplate.query(
-                "SELECT user_id FROM password_reset_tokens WHERE token_hash = ? AND consumed_at IS NULL AND expires_at > now()",
-                (rs, rowNum) -> UUID.fromString(rs.getString("user_id")),
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                "SELECT id, user_id FROM password_reset_tokens WHERE token_hash = ? AND consumed_at IS NULL AND expires_at > now() FOR UPDATE",
                 tokenHash
         );
-        if (userIds.isEmpty()) {
+        if (rows.isEmpty()) {
             throw new BusinessRuleException("Invalid or expired password reset token");
         }
-        UUID userId = userIds.getFirst();
+        UUID tokenId = (UUID) rows.getFirst().get("id");
+        UUID userId = (UUID) rows.getFirst().get("user_id");
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
         user.setPasswordHash(passwordEncoder.encode(newPassword));
         userRepository.save(user);
 
-        jdbcTemplate.update("UPDATE password_reset_tokens SET consumed_at = now() WHERE token_hash = ?", tokenHash);
+        jdbcTemplate.update("UPDATE password_reset_tokens SET consumed_at = now() WHERE id = ?", tokenId);
         refreshTokenRepository.revokeAllForUser(userId, Instant.now());
     }
 
@@ -184,6 +194,7 @@ public class AuthService {
         }
         user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
         userRepository.save(user);
+        refreshTokenRepository.revokeAllForUser(userId, Instant.now());
     }
 
     @Transactional(readOnly = true)
@@ -312,6 +323,38 @@ public class AuthService {
                 String.class,
                 userId
         );
+    }
+
+    private void enforceLoginRateLimit(String email, String ipAddress) {
+        Integer recentFailures = jdbcTemplate.queryForObject(
+                """
+                SELECT COUNT(*)
+                FROM login_attempts
+                WHERE success = false
+                  AND attempted_at > now() - interval '15 minutes'
+                  AND (lower(email) = lower(?) OR (?::text IS NOT NULL AND ip_address::text = ?))
+                """,
+                Integer.class,
+                email, ipAddress, ipAddress
+        );
+        if (recentFailures != null && recentFailures >= 10) {
+            throw new BusinessRuleException("Too many failed login attempts. Please try again later.");
+        }
+    }
+
+    private boolean isPasswordResetRateLimited(String email, String ipAddress) {
+        Integer recentRequests = jdbcTemplate.queryForObject(
+                """
+                SELECT COUNT(*)
+                FROM password_reset_tokens prt
+                JOIN users u ON u.id = prt.user_id
+                WHERE prt.created_at > now() - interval '15 minutes'
+                  AND (lower(u.email) = lower(?) OR (?::text IS NOT NULL AND prt.requested_ip::text = ?))
+                """,
+                Integer.class,
+                email, ipAddress, ipAddress
+        );
+        return recentRequests != null && recentRequests >= 5;
     }
 
     private void recordLoginAttempt(String email, UUID userId, String ip, String userAgent, boolean success, String failureReason) {
