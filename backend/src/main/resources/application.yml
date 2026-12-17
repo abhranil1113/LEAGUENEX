@@ -83,6 +83,25 @@ leaguenex:
       max-len: ${REDIS_STREAM_MAX_LEN:10000}
     health:
       enabled: ${REDIS_HEALTH_ENABLED:true}
+  kafka:
+    enabled: ${KAFKA_ENABLED:false}
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    client-id: ${KAFKA_CLIENT_ID:leaguenex-backend}
+    consumer-group-id: ${KAFKA_CONSUMER_GROUP:leaguenex-group}
+    outbox:
+      enabled: ${KAFKA_OUTBOX_ENABLED:true}
+      poll-interval-ms: ${KAFKA_OUTBOX_POLL_INTERVAL_MS:5000}
+      batch-size: ${KAFKA_OUTBOX_BATCH_SIZE:50}
+      max-attempts: ${KAFKA_OUTBOX_MAX_ATTEMPTS:5}
+    retry:
+      enabled: ${KAFKA_RETRY_ENABLED:true}
+      max-attempts: ${KAFKA_RETRY_MAX_ATTEMPTS:3}
+      initial-interval-ms: ${KAFKA_RETRY_INITIAL_INTERVAL_MS:1000}
+      multiplier: ${KAFKA_RETRY_MULTIPLIER:2.0}
+      max-interval-ms: ${KAFKA_RETRY_MAX_INTERVAL_MS:30000}
+    health:
+      enabled: ${KAFKA_HEALTH_ENABLED:true}
+      timeout-ms: ${KAFKA_HEALTH_TIMEOUT_MS:2000}
   frontend:
     url: ${FRONTEND_URL:http://localhost:5173}
   mail:
