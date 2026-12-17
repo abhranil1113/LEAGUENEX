@@ -9,6 +9,8 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.redis.core.Cursor;
@@ -33,6 +35,7 @@ public class RedisCacheService {
     private final RedisProperties properties;
     private final RedisMetrics metrics;
     private final ObjectMapper objectMapper;
+    private final ConcurrentHashMap<String, CompletableFuture<Optional<?>>> inFlightLoads = new ConcurrentHashMap<>();
 
     public RedisCacheService(
             ObjectProvider<StringRedisTemplate> redisTemplateProvider,
@@ -86,34 +89,58 @@ public class RedisCacheService {
         }
         metrics.recordMiss();
 
-        String lockKey = keyGenerator.lockKey(key);
-        String token = cacheLock.tryAcquire(lockKey, Duration.ofSeconds(properties.getCache().getLockTtlSeconds()));
-        if (token != null) {
+        // Coalesce concurrent in-JVM misses on the same key to prevent DB stampede
+        CompletableFuture<Optional<?>> created = new CompletableFuture<>();
+        CompletableFuture<Optional<?>> existing = inFlightLoads.putIfAbsent(key, created);
+        if (existing != null) {
             try {
-                Optional<T> loaded = dbLoader.get();
-                metrics.recordRefresh();
-                writeToRedis(template, key, loaded, baseTtl);
-                return loaded;
-            } finally {
-                cacheLock.release(lockKey, token);
+                @SuppressWarnings("unchecked")
+                Optional<T> joined = (Optional<T>) existing.join();
+                return joined;
+            } catch (Exception ex) {
+                return dbLoader.get();
             }
         }
 
-        // Another instance holds the refresh lock; bounded retry loop before falling back to DB.
-        for (int attempt = 0; attempt < 3; attempt++) {
-            try {
-                Thread.sleep(Math.max(10L, properties.getCache().getLockWaitMs()));
-            } catch (InterruptedException ie) {
-                Thread.currentThread().interrupt();
-                break;
+        try {
+            String lockKey = keyGenerator.lockKey(key);
+            String token = cacheLock.tryAcquire(lockKey, Duration.ofSeconds(properties.getCache().getLockTtlSeconds()));
+            if (token != null) {
+                try {
+                    Optional<T> loaded = dbLoader.get();
+                    metrics.recordRefresh();
+                    writeToRedis(template, key, loaded, baseTtl);
+                    created.complete(loaded);
+                    return loaded;
+                } finally {
+                    cacheLock.release(lockKey, token);
+                }
             }
-            Optional<Optional<T>> retried = readFromRedis(template, key, type);
-            if (retried.isPresent()) {
-                metrics.recordHit();
-                return retried.get();
+
+            // Another instance holds the distributed lock; bounded retry loop before falling back to DB.
+            for (int attempt = 0; attempt < 3; attempt++) {
+                try {
+                    Thread.sleep(Math.max(10L, properties.getCache().getLockWaitMs()));
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+                Optional<Optional<T>> retried = readFromRedis(template, key, type);
+                if (retried.isPresent()) {
+                    metrics.recordHit();
+                    created.complete(retried.get());
+                    return retried.get();
+                }
             }
+            Optional<T> fallback = dbLoader.get();
+            created.complete(fallback);
+            return fallback;
+        } catch (Throwable t) {
+            created.completeExceptionally(t);
+            throw t;
+        } finally {
+            inFlightLoads.remove(key, created);
         }
-        return dbLoader.get();
     }
 
     public void evict(String namespace, Object id) {

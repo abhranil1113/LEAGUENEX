@@ -1,7 +1,9 @@
 package com.leaguenex.common.outbox;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.common.header.Header;
 import org.slf4j.Logger;
@@ -15,8 +17,8 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Idempotent Kafka consumer backed by processed_events deduplication and
- * isolated REQUIRES_NEW dead_letter_events persistence on failure.
+ * Idempotent Kafka consumer with a typed DomainEventHandler registry, atomic processed_events
+ * deduplication, and isolated REQUIRES_NEW dead_letter_events persistence on failure.
  */
 @Component
 @ConditionalOnProperty(name = "leaguenex.kafka.enabled", havingValue = "true")
@@ -28,6 +30,7 @@ public class IdempotentEventConsumer {
     private final JdbcTemplate jdbcTemplate;
     private final TransactionTemplate txTemplate;
     private final TransactionTemplate dlqTxTemplate;
+    private final Map<String, DomainEventHandler> handlers = new ConcurrentHashMap<>();
 
     public IdempotentEventConsumer(
             JdbcTemplate jdbcTemplate,
@@ -37,6 +40,12 @@ public class IdempotentEventConsumer {
         this.txTemplate = new TransactionTemplate(transactionManager);
         this.dlqTxTemplate = new TransactionTemplate(transactionManager);
         this.dlqTxTemplate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+    }
+
+    public void registerHandler(String eventType, DomainEventHandler handler) {
+        if (eventType != null && handler != null) {
+            handlers.put(eventType, handler);
+        }
     }
 
     @KafkaListener(
@@ -62,8 +71,12 @@ public class IdempotentEventConsumer {
                     return;
                 }
                 String eventType = extractHeader(record, "event_type");
-                log.info("Dispatched domain event topic={} eventId={} eventType={} key={}",
-                        record.topic(), eventId, eventType, record.key());
+                DomainEventHandler handler = eventType != null ? handlers.get(eventType) : null;
+                if (handler != null) {
+                    handler.handle(eventId, record.key(), record.value());
+                } else {
+                    log.debug("No registered DomainEventHandler for eventType={} eventId={}", eventType, eventId);
+                }
             });
         } catch (Exception ex) {
             recordDeadLetter(eventId, record, ex.getMessage());
@@ -104,5 +117,10 @@ public class IdempotentEventConsumer {
                 record.key(), payload, CONSUMER_NAME,
                 reason != null ? reason : "Unknown consumer error"
         ));
+    }
+
+    @FunctionalInterface
+    public interface DomainEventHandler {
+        void handle(UUID eventId, String aggregateKey, String payloadJson);
     }
 }
