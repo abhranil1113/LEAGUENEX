@@ -11,3 +11,4 @@ export * from './pages/ProfilePage';
 export * from './pages/NotificationsPage';
 export * from './pages/SearchPage';
 export * from './pages/SharedDomainPanels';
+export * from './pages/PlatformHubPage';

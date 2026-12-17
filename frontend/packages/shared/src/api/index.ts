@@ -11,6 +11,7 @@ import { createMatchStandingsApi } from './modules/matchStandings.api';
 import { createDisciplineNotificationAnalyticsApi } from './modules/disciplineNotificationAnalytics.api';
 import { createOperationsApi } from './modules/operations.api';
 import { createExpansionApi } from './modules/expansion.api';
+import { createPlatformApi } from './modules/platform.api';
 
 export function createLeaguenexApi(http: AxiosInstance) {
   return {
@@ -26,6 +27,7 @@ export function createLeaguenexApi(http: AxiosInstance) {
     disciplineNotifyAnalytics: createDisciplineNotificationAnalyticsApi(http),
     ops: createOperationsApi(http),
     expansions: createExpansionApi(http),
+    platform: createPlatformApi(http),
   };
 }
 

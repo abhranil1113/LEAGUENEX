@@ -7,6 +7,7 @@ import {
   LoginPage,
   NavGroup,
   NotificationsPage,
+  PlatformHubPage,
   PortalBranding,
   PortalLayout,
   ProfilePage,
@@ -34,6 +35,7 @@ const NAV_GROUPS: NavGroup[] = [
       { to: '/', label: 'Dashboard', icon: <LayoutDashboard size={17} /> },
       { to: '/profile', label: 'Account & Sessions', icon: <User size={17} /> },
       { to: '/notifications', label: 'Notifications', icon: <Bell size={17} /> },
+      { to: '/hub', label: 'Community & ML Hub', icon: <Bell size={17} /> },
     ],
   },
   {
@@ -70,6 +72,7 @@ export function App() {
           <Route path="/" element={<PortalFrame><AthleteDashboard /></PortalFrame>} />
           <Route path="/profile" element={<PortalFrame><ProfilePage /></PortalFrame>} />
           <Route path="/notifications" element={<PortalFrame><NotificationsPage /></PortalFrame>} />
+          <Route path="/hub" element={<PortalFrame><PlatformHubPage /></PortalFrame>} />
           <Route path="/athlete-career" element={<PortalFrame><AthleteSelfServicePage /></PortalFrame>} />
           <Route path="/standings" element={<PortalFrame><StandingsRankingsPage /></PortalFrame>} />
           <Route path="/search" element={<PortalFrame><SearchPage /></PortalFrame>} />
