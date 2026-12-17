@@ -18,6 +18,10 @@ export function createExpansionApi(http: AxiosInstance) {
       unwrap(http.post<ApiResponse<GenericRecord>>(`/api/v1/expansions/matches/${matchId}/ticket-categories`, body)),
     bookTickets: (matchId: string, body: { categoryId: string; quantity: number }) =>
       unwrap(http.post<ApiResponse<GenericRecord>>(`/api/v1/expansions/matches/${matchId}/ticket-orders`, body)),
+    verifyTicketPayment: (
+      orderId: string,
+      body: { razorpayOrderId: string; razorpayPaymentId: string; razorpaySignature: string }
+    ) => unwrap(http.post<ApiResponse<GenericRecord>>(`/api/v1/expansions/ticket-orders/${orderId}/payment/verify`, body)),
     checkInTicket: (qrCode: string, gateName?: string) =>
       unwrap(http.post<ApiResponse<GenericRecord>>(`/api/v1/expansions/tickets/${qrCode}/check-in`, { gateName })),
     listAthleteInjuries: (athleteId: string) =>
