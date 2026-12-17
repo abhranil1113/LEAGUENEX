@@ -189,7 +189,20 @@ public class NotificationService {
         }
         Set<UUID> recipients = new LinkedHashSet<>();
         if (req.userIds() != null) {
-            recipients.addAll(req.userIds());
+            if (req.organizationId() != null && !req.userIds().isEmpty()) {
+                List<UUID> orgUsers = jdbcTemplate.queryForList(
+                        "SELECT user_id FROM organization_memberships WHERE organization_id = ? AND membership_status = 'ACTIVE'",
+                        UUID.class, req.organizationId()
+                );
+                Set<UUID> orgUserSet = Set.copyOf(orgUsers);
+                for (UUID uid : req.userIds()) {
+                    if (orgUserSet.contains(uid)) {
+                        recipients.add(uid);
+                    }
+                }
+            } else {
+                recipients.addAll(req.userIds());
+            }
         }
         if (req.roleCode() != null && !req.roleCode().isBlank()) {
             recipients.addAll(jdbcTemplate.queryForList(
@@ -232,7 +245,14 @@ public class NotificationService {
             n.setMessage(req.message().trim());
             n = notificationRepository.save(n);
 
+            Map<String, Boolean> prefs = loadUserNotificationPreferences(recipientId);
             for (String channel : channels) {
+                if ("EMAIL".equals(channel) && !prefs.getOrDefault("email", true)) {
+                    continue;
+                }
+                if ("IN_APP".equals(channel) && !prefs.getOrDefault("inApp", true)) {
+                    continue;
+                }
                 String status = "IN_APP".equals(channel) ? "DELIVERED" : "PENDING";
                 jdbcTemplate.update(
                         "INSERT INTO notification_delivery (notification_id, channel, status, attempt_number) VALUES (?, ?, ?, 1)",
@@ -274,6 +294,20 @@ public class NotificationService {
                 pageable.getPageSize(), pageable.getOffset()
         );
         return PageResponse.from(new PageImpl<>(content, pageable, totalElements));
+    }
+
+    private Map<String, Boolean> loadUserNotificationPreferences(UUID userId) {
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                "SELECT notification_email, notification_in_app FROM user_preferences WHERE user_id = ?",
+                userId
+        );
+        if (rows.isEmpty()) {
+            return Map.of("email", true, "inApp", true);
+        }
+        Map<String, Object> row = rows.get(0);
+        boolean email = row.get("notification_email") == null || Boolean.TRUE.equals(row.get("notification_email"));
+        boolean inApp = row.get("notification_in_app") == null || Boolean.TRUE.equals(row.get("notification_in_app"));
+        return Map.of("email", email, "inApp", inApp);
     }
 
     private NotificationResponse toResponse(Notification n) {

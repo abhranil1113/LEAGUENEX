@@ -56,7 +56,7 @@ public class NotificationDeliveryWorker {
                     JOIN notifications n ON n.id = nd.notification_id
                     JOIN users u ON u.id = n.user_id
                     WHERE nd.status = 'PENDING'
-                      AND (nd.provider IS NULL OR nd.provider <> 'CLAIMED' OR nd.created_at < now() - interval '60 seconds')
+                      AND (nd.provider IS NULL OR nd.provider <> 'CLAIMED' OR nd.sent_at < now() - interval '60 seconds')
                     ORDER BY nd.created_at ASC
                     LIMIT 50
                     FOR UPDATE OF nd SKIP LOCKED
@@ -64,7 +64,7 @@ public class NotificationDeliveryWorker {
             );
             for (Map<String, Object> row : rows) {
                 jdbcTemplate.update(
-                        "UPDATE notification_delivery SET provider = 'CLAIMED' WHERE id = ?",
+                        "UPDATE notification_delivery SET provider = 'CLAIMED', sent_at = now() WHERE id = ?",
                         row.get("id")
                 );
             }
@@ -94,7 +94,7 @@ public class NotificationDeliveryWorker {
                 } else {
                     log.debug("Notification deliveryId={} marked FAILED: {}", deliveryId, outcome.error());
                     jdbcTemplate.update(
-                            "UPDATE notification_delivery SET status = 'FAILED', provider = ?, error_message = ? WHERE id = ?",
+                            "UPDATE notification_delivery SET status = 'FAILED', provider = ?, sent_at = NULL, error_message = ? WHERE id = ?",
                             outcome.provider(), outcome.error(), deliveryId
                     );
                 }
