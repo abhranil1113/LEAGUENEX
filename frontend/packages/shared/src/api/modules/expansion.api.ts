@@ -44,5 +44,11 @@ export function createExpansionApi(http: AxiosInstance) {
       unwrap(http.get<ApiResponse<GenericRecord[]>>(`/api/v1/expansions/venues/${venueId}/facilities`)),
     createVenueFacility: (venueId: string, body: GenericRecord) =>
       unwrap(http.post<ApiResponse<GenericRecord>>(`/api/v1/expansions/venues/${venueId}/facilities`, body)),
+    listMlModelRuns: () =>
+      unwrap(http.get<ApiResponse<GenericRecord[]>>('/api/v1/expansions/ml/model-runs')),
+    getMatchPredictions: (matchId: string) =>
+      unwrap(http.get<ApiResponse<GenericRecord[]>>(`/api/v1/expansions/ml/matches/${matchId}/predictions`)),
+    getAthletePredictions: (athleteId: string) =>
+      unwrap(http.get<ApiResponse<GenericRecord[]>>(`/api/v1/expansions/ml/athletes/${athleteId}/predictions`)),
   };
 }

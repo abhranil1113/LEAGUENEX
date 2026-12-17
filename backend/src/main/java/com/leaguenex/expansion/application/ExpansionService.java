@@ -292,6 +292,24 @@ public class ExpansionService {
                 "SELECT * FROM venue_facilities WHERE venue_id = ? ORDER BY name ASC", venueId);
     }
 
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> listMlModelRuns() {
+        return jdbcTemplate.queryForList(
+                "SELECT * FROM ml_model_runs ORDER BY trained_at DESC");
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> getMatchPredictions(UUID matchId) {
+        return jdbcTemplate.queryForList(
+                "SELECT * FROM match_predictions WHERE match_id = ? ORDER BY created_at DESC", matchId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> getAthletePredictions(UUID athleteId) {
+        return jdbcTemplate.queryForList(
+                "SELECT * FROM player_performance_predictions WHERE athlete_id = ? ORDER BY created_at DESC", athleteId);
+    }
+
     @Transactional
     public Map<String, Object> createVenueFacility(UUID venueId, Map<String, Object> body) {
         return jdbcTemplate.queryForMap(

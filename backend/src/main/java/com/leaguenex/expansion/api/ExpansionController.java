@@ -147,4 +147,22 @@ public class ExpansionController {
             @PathVariable UUID venueId, @RequestBody Map<String, Object> body) {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(expansionService.createVenueFacility(venueId, body)));
     }
+
+    @GetMapping("/ml/model-runs")
+    @PreAuthorize("hasAuthority('ANALYTICS_READ')")
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> listMlModelRuns() {
+        return ResponseEntity.ok(ApiResponse.ok(expansionService.listMlModelRuns()));
+    }
+
+    @GetMapping("/ml/matches/{matchId}/predictions")
+    @PreAuthorize("hasAuthority('ANALYTICS_READ')")
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getMatchPredictions(@PathVariable UUID matchId) {
+        return ResponseEntity.ok(ApiResponse.ok(expansionService.getMatchPredictions(matchId)));
+    }
+
+    @GetMapping("/ml/athletes/{athleteId}/predictions")
+    @PreAuthorize("hasAuthority('ANALYTICS_READ')")
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getAthletePredictions(@PathVariable UUID athleteId) {
+        return ResponseEntity.ok(ApiResponse.ok(expansionService.getAthletePredictions(athleteId)));
+    }
 }
