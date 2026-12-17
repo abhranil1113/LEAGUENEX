@@ -21,7 +21,13 @@ spring:
     redis:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
+      username: ${REDIS_USERNAME:}
       password: ${REDIS_PASSWORD:}
+      database: ${REDIS_DATABASE:0}
+      ssl:
+        enabled: ${REDIS_SSL_ENABLED:false}
+      connect-timeout: ${REDIS_CONNECT_TIMEOUT_MS:2000}ms
+      timeout: ${REDIS_COMMAND_TIMEOUT_MS:1500}ms
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     consumer:
@@ -57,6 +63,26 @@ leaguenex:
       refresh-token-expiration-ms: ${JWT_REFRESH_TOKEN_EXPIRATION:604800000}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:5174,http://localhost:5175,http://localhost:5176,http://localhost:5177,http://localhost:5178}
+  redis:
+    enabled: ${REDIS_ENABLED:false}
+    key-prefix: ${REDIS_KEY_PREFIX:leaguenex:}
+    cache:
+      default-ttl-seconds: ${REDIS_CACHE_DEFAULT_TTL_SECONDS:1800}
+      jitter-percent: ${REDIS_CACHE_JITTER_PERCENT:15}
+      negative-ttl-seconds: ${REDIS_CACHE_NEGATIVE_TTL_SECONDS:60}
+      lock-ttl-seconds: ${REDIS_CACHE_LOCK_TTL_SECONDS:10}
+      lock-wait-ms: ${REDIS_CACHE_LOCK_WAIT_MS:150}
+    rate-limit:
+      enabled: ${REDIS_RATE_LIMIT_ENABLED:true}
+      auth-per-minute: ${REDIS_RATE_LIMIT_AUTH_PER_MINUTE:20}
+      api-per-minute: ${REDIS_RATE_LIMIT_API_PER_MINUTE:120}
+    pubsub:
+      enabled: ${REDIS_PUBSUB_ENABLED:true}
+    stream:
+      enabled: ${REDIS_STREAM_ENABLED:true}
+      max-len: ${REDIS_STREAM_MAX_LEN:10000}
+    health:
+      enabled: ${REDIS_HEALTH_ENABLED:true}
   frontend:
     url: ${FRONTEND_URL:http://localhost:5173}
   mail:
