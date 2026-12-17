@@ -13,7 +13,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.data.redis.connection.stream.Consumer as StreamConsumer;
 import org.springframework.data.redis.connection.stream.MapRecord;
 import org.springframework.data.redis.connection.stream.ReadOffset;
 import org.springframework.data.redis.connection.stream.StreamOffset;
@@ -95,10 +94,13 @@ public class RedisStreamConsumer {
                         eventType != null ? handlers.get(String.valueOf(eventType)) : null;
                 if (handler != null) {
                     handler.accept(rec);
+                    template.opsForStream().acknowledge(streamKey, GROUP_NAME, rec.getId());
                 } else {
-                    log.debug("No handler for Redis Stream record id={} eventType={}", rec.getId(), eventType);
+                    metrics.recordStreamError();
+                    log.warn("No handler for Redis Stream record id={} eventType={}; moving to DLQ", rec.getId(), eventType);
+                    template.opsForStream().add(StreamRecords.mapBacked(rec.getValue()).withStreamKey(streamKey + ":dlq"));
+                    template.opsForStream().acknowledge(streamKey, GROUP_NAME, rec.getId());
                 }
-                template.opsForStream().acknowledge(streamKey, GROUP_NAME, rec.getId());
             } catch (Exception ex) {
                 metrics.recordStreamError();
                 template.opsForStream().add(StreamRecords.mapBacked(rec.getValue()).withStreamKey(streamKey + ":dlq"));

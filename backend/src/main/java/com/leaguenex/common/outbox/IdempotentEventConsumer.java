@@ -72,11 +72,10 @@ public class IdempotentEventConsumer {
                 }
                 String eventType = extractHeader(record, "event_type");
                 DomainEventHandler handler = eventType != null ? handlers.get(eventType) : null;
-                if (handler != null) {
-                    handler.handle(eventId, record.key(), record.value());
-                } else {
-                    log.debug("No registered DomainEventHandler for eventType={} eventId={}", eventType, eventId);
+                if (handler == null) {
+                    throw new IllegalStateException("No registered DomainEventHandler for eventType=" + eventType);
                 }
+                handler.handle(eventId, record.key(), record.value());
             });
         } catch (Exception ex) {
             recordDeadLetter(eventId, record, ex.getMessage());

@@ -55,7 +55,8 @@ public class NotificationDeliveryWorker {
                     FROM notification_delivery nd
                     JOIN notifications n ON n.id = nd.notification_id
                     JOIN users u ON u.id = n.user_id
-                    WHERE nd.status = 'PENDING' AND (nd.provider IS NULL OR nd.provider <> 'CLAIMED')
+                    WHERE nd.status = 'PENDING'
+                      AND (nd.provider IS NULL OR nd.provider <> 'CLAIMED' OR nd.created_at < now() - interval '60 seconds')
                     ORDER BY nd.created_at ASC
                     LIMIT 50
                     FOR UPDATE OF nd SKIP LOCKED
