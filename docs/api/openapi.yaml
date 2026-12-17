@@ -7913,6 +7913,2924 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/BusinessRule' }
+  /api/v1/expansions/matches/{matchId}/cricket-innings:
+    get:
+      tags:
+        - Expansion
+      operationId: get__api_v1_expansions_matches_matchId_cricket_innings
+      summary: GET /api/v1/expansions/matches/{matchId}/cricket-innings
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    post:
+      tags:
+        - Expansion
+      operationId: post__api_v1_expansions_matches_matchId_cricket_innings
+      summary: POST /api/v1/expansions/matches/{matchId}/cricket-innings
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/expansions/matches/{matchId}/basketball-periods:
+    get:
+      tags:
+        - Expansion
+      operationId: get__api_v1_expansions_matches_matchId_basketball_periods
+      summary: GET /api/v1/expansions/matches/{matchId}/basketball-periods
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    post:
+      tags:
+        - Expansion
+      operationId: post__api_v1_expansions_matches_matchId_basketball_periods
+      summary: POST /api/v1/expansions/matches/{matchId}/basketball-periods
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/expansions/matches/{matchId}/ticket-categories:
+    get:
+      tags:
+        - Expansion
+      operationId: get__api_v1_expansions_matches_matchId_ticket_categories
+      summary: GET /api/v1/expansions/matches/{matchId}/ticket-categories
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    post:
+      tags:
+        - Expansion
+      operationId: post__api_v1_expansions_matches_matchId_ticket_categories
+      summary: POST /api/v1/expansions/matches/{matchId}/ticket-categories
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/expansions/matches/{matchId}/ticket-orders:
+    post:
+      tags:
+        - Expansion
+      operationId: post__api_v1_expansions_matches_matchId_ticket_orders
+      summary: POST /api/v1/expansions/matches/{matchId}/ticket-orders
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/expansions/ticket-orders/{orderId}/payment/verify:
+    post:
+      tags:
+        - Expansion
+      operationId: post__api_v1_expansions_ticket_orders_orderId_payment_verify
+      summary: POST /api/v1/expansions/ticket-orders/{orderId}/payment/verify
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/expansions/tickets/{qrCode}/check-in:
+    post:
+      tags:
+        - Expansion
+      operationId: post__api_v1_expansions_tickets_qrCode_check_in
+      summary: POST /api/v1/expansions/tickets/{qrCode}/check-in
+      parameters:
+        - name: qrCode
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/expansions/athletes/{athleteId}/injuries:
+    get:
+      tags:
+        - Expansion
+      operationId: get__api_v1_expansions_athletes_athleteId_injuries
+      summary: GET /api/v1/expansions/athletes/{athleteId}/injuries
+      parameters:
+        - name: athleteId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    post:
+      tags:
+        - Expansion
+      operationId: post__api_v1_expansions_athletes_athleteId_injuries
+      summary: POST /api/v1/expansions/athletes/{athleteId}/injuries
+      parameters:
+        - name: athleteId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/expansions/officials/availability:
+    get:
+      tags:
+        - Expansion
+      operationId: get__api_v1_expansions_officials_availability
+      summary: GET /api/v1/expansions/officials/availability
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    post:
+      tags:
+        - Expansion
+      operationId: post__api_v1_expansions_officials_availability
+      summary: POST /api/v1/expansions/officials/availability
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/expansions/sponsors:
+    get:
+      tags:
+        - Expansion
+      operationId: get__api_v1_expansions_sponsors
+      summary: GET /api/v1/expansions/sponsors
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    post:
+      tags:
+        - Expansion
+      operationId: post__api_v1_expansions_sponsors
+      summary: POST /api/v1/expansions/sponsors
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/expansions/scouting-reports:
+    get:
+      tags:
+        - Expansion
+      operationId: get__api_v1_expansions_scouting_reports
+      summary: GET /api/v1/expansions/scouting-reports
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    post:
+      tags:
+        - Expansion
+      operationId: post__api_v1_expansions_scouting_reports
+      summary: POST /api/v1/expansions/scouting-reports
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/expansions/venues/{venueId}/facilities:
+    get:
+      tags:
+        - Expansion
+      operationId: get__api_v1_expansions_venues_venueId_facilities
+      summary: GET /api/v1/expansions/venues/{venueId}/facilities
+      parameters:
+        - name: venueId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    post:
+      tags:
+        - Expansion
+      operationId: post__api_v1_expansions_venues_venueId_facilities
+      summary: POST /api/v1/expansions/venues/{venueId}/facilities
+      parameters:
+        - name: venueId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/expansions/ml/model-runs:
+    get:
+      tags:
+        - Expansion
+      operationId: get__api_v1_expansions_ml_model_runs
+      summary: GET /api/v1/expansions/ml/model-runs
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/expansions/ml/matches/{matchId}/predictions:
+    get:
+      tags:
+        - Expansion
+      operationId: get__api_v1_expansions_ml_matches_matchId_predictions
+      summary: GET /api/v1/expansions/ml/matches/{matchId}/predictions
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/expansions/ml/athletes/{athleteId}/predictions:
+    get:
+      tags:
+        - Expansion
+      operationId: get__api_v1_expansions_ml_athletes_athleteId_predictions
+      summary: GET /api/v1/expansions/ml/athletes/{athleteId}/predictions
+      parameters:
+        - name: athleteId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/users/me/profile:
+    get:
+      tags:
+        - CrossCuttingEnrichment
+      operationId: get__api_v1_users_me_profile
+      summary: GET /api/v1/users/me/profile
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    patch:
+      tags:
+        - CrossCuttingEnrichment
+      operationId: patch__api_v1_users_me_profile
+      summary: PATCH /api/v1/users/me/profile
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/users/me/security:
+    patch:
+      tags:
+        - CrossCuttingEnrichment
+      operationId: patch__api_v1_users_me_security
+      summary: PATCH /api/v1/users/me/security
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/users/me/preferences:
+    get:
+      tags:
+        - CrossCuttingEnrichment
+      operationId: get__api_v1_users_me_preferences
+      summary: GET /api/v1/users/me/preferences
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    patch:
+      tags:
+        - CrossCuttingEnrichment
+      operationId: patch__api_v1_users_me_preferences
+      summary: PATCH /api/v1/users/me/preferences
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/athletes/{athleteId}/physical:
+    get:
+      tags:
+        - CrossCuttingEnrichment
+      operationId: get__api_v1_athletes_athleteId_physical
+      summary: GET /api/v1/athletes/{athleteId}/physical
+      parameters:
+        - name: athleteId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    patch:
+      tags:
+        - CrossCuttingEnrichment
+      operationId: patch__api_v1_athletes_athleteId_physical
+      summary: PATCH /api/v1/athletes/{athleteId}/physical
+      parameters:
+        - name: athleteId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/athletes/{athleteId}/identity:
+    get:
+      tags:
+        - CrossCuttingEnrichment
+      operationId: get__api_v1_athletes_athleteId_identity
+      summary: GET /api/v1/athletes/{athleteId}/identity
+      parameters:
+        - name: athleteId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    patch:
+      tags:
+        - CrossCuttingEnrichment
+      operationId: patch__api_v1_athletes_athleteId_identity
+      summary: PATCH /api/v1/athletes/{athleteId}/identity
+      parameters:
+        - name: athleteId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/analytics/fan/engagement:
+    get:
+      tags:
+        - CrossCuttingEnrichment
+      operationId: get__api_v1_analytics_fan_engagement
+      summary: GET /api/v1/analytics/fan/engagement
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/analytics/merch/sales:
+    get:
+      tags:
+        - CrossCuttingEnrichment
+      operationId: get__api_v1_analytics_merch_sales
+      summary: GET /api/v1/analytics/merch/sales
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/analytics/finance/club/{clubId}:
+    get:
+      tags:
+        - CrossCuttingEnrichment
+      operationId: get__api_v1_analytics_finance_club_clubId
+      summary: GET /api/v1/analytics/finance/club/{clubId}
+      parameters:
+        - name: clubId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/analytics/academy/{programId}/progress:
+    get:
+      tags:
+        - CrossCuttingEnrichment
+      operationId: get__api_v1_analytics_academy_programId_progress
+      summary: GET /api/v1/analytics/academy/{programId}/progress
+      parameters:
+        - name: programId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/fan/posts/{postId}:
+    get:
+      tags:
+        - FanAdditional
+      operationId: get__api_v1_fan_posts_postId
+      summary: GET /api/v1/fan/posts/{postId}
+      parameters:
+        - name: postId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    put:
+      tags:
+        - FanMerchMediaFinance
+      operationId: put__api_v1_fan_posts_postId
+      summary: PUT /api/v1/fan/posts/{postId}
+      parameters:
+        - name: postId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    delete:
+      tags:
+        - FanMerchMediaFinance
+      operationId: delete__api_v1_fan_posts_postId
+      summary: DELETE /api/v1/fan/posts/{postId}
+      parameters:
+        - name: postId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/fan/posts/{postId}/moderate:
+    patch:
+      tags:
+        - FanAdditional
+      operationId: patch__api_v1_fan_posts_postId_moderate
+      summary: PATCH /api/v1/fan/posts/{postId}/moderate
+      parameters:
+        - name: postId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/fan/comments/{commentId}:
+    delete:
+      tags:
+        - FanAdditional
+      operationId: delete__api_v1_fan_comments_commentId
+      summary: DELETE /api/v1/fan/comments/{commentId}
+      parameters:
+        - name: commentId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/fan/comments/{commentId}/moderate:
+    patch:
+      tags:
+        - FanAdditional
+      operationId: patch__api_v1_fan_comments_commentId_moderate
+      summary: PATCH /api/v1/fan/comments/{commentId}/moderate
+      parameters:
+        - name: commentId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/fan/posts/{postId}/likes:
+    delete:
+      tags:
+        - FanAdditional
+      operationId: delete__api_v1_fan_posts_postId_likes
+      summary: DELETE /api/v1/fan/posts/{postId}/likes
+      parameters:
+        - name: postId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    get:
+      tags:
+        - FanAdditional
+      operationId: get__api_v1_fan_posts_postId_likes
+      summary: GET /api/v1/fan/posts/{postId}/likes
+      parameters:
+        - name: postId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    post:
+      tags:
+        - FanMerchMediaFinance
+      operationId: post__api_v1_fan_posts_postId_likes
+      summary: POST /api/v1/fan/posts/{postId}/likes
+      parameters:
+        - name: postId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/fan/polls:
+    get:
+      tags:
+        - FanAdditional
+      operationId: get__api_v1_fan_polls
+      summary: GET /api/v1/fan/polls
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    post:
+      tags:
+        - FanMerchMediaFinance
+      operationId: post__api_v1_fan_polls
+      summary: POST /api/v1/fan/polls
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/fan/polls/{pollId}/results:
+    get:
+      tags:
+        - FanAdditional
+      operationId: get__api_v1_fan_polls_pollId_results
+      summary: GET /api/v1/fan/polls/{pollId}/results
+      parameters:
+        - name: pollId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/fan/polls/{pollId}/close:
+    patch:
+      tags:
+        - FanAdditional
+      operationId: patch__api_v1_fan_polls_pollId_close
+      summary: PATCH /api/v1/fan/polls/{pollId}/close
+      parameters:
+        - name: pollId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/fan/reports:
+    post:
+      tags:
+        - FanAdditional
+      operationId: post__api_v1_fan_reports
+      summary: POST /api/v1/fan/reports
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    get:
+      tags:
+        - FanAdditional
+      operationId: get__api_v1_fan_reports
+      summary: GET /api/v1/fan/reports
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/fan/reports/{reportId}/resolve:
+    patch:
+      tags:
+        - FanAdditional
+      operationId: patch__api_v1_fan_reports_reportId_resolve
+      summary: PATCH /api/v1/fan/reports/{reportId}/resolve
+      parameters:
+        - name: reportId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/fan/posts:
+    post:
+      tags:
+        - FanMerchMediaFinance
+      operationId: post__api_v1_fan_posts
+      summary: POST /api/v1/fan/posts
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    get:
+      tags:
+        - FanMerchMediaFinance
+      operationId: get__api_v1_fan_posts
+      summary: GET /api/v1/fan/posts
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/fan/posts/{postId}/comments:
+    post:
+      tags:
+        - FanMerchMediaFinance
+      operationId: post__api_v1_fan_posts_postId_comments
+      summary: POST /api/v1/fan/posts/{postId}/comments
+      parameters:
+        - name: postId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    get:
+      tags:
+        - FanMerchMediaFinance
+      operationId: get__api_v1_fan_posts_postId_comments
+      summary: GET /api/v1/fan/posts/{postId}/comments
+      parameters:
+        - name: postId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/fan/polls/{pollId}:
+    get:
+      tags:
+        - FanMerchMediaFinance
+      operationId: get__api_v1_fan_polls_pollId
+      summary: GET /api/v1/fan/polls/{pollId}
+      parameters:
+        - name: pollId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/fan/polls/{pollId}/votes:
+    post:
+      tags:
+        - FanMerchMediaFinance
+      operationId: post__api_v1_fan_polls_pollId_votes
+      summary: POST /api/v1/fan/polls/{pollId}/votes
+      parameters:
+        - name: pollId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/merch/products:
+    get:
+      tags:
+        - FanMerchMediaFinance
+      operationId: get__api_v1_merch_products
+      summary: GET /api/v1/merch/products
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    post:
+      tags:
+        - FanMerchMediaFinance
+      operationId: post__api_v1_merch_products
+      summary: POST /api/v1/merch/products
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/merch/products/{productId}:
+    get:
+      tags:
+        - FanMerchMediaFinance
+      operationId: get__api_v1_merch_products_productId
+      summary: GET /api/v1/merch/products/{productId}
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    put:
+      tags:
+        - FanMerchMediaFinance
+      operationId: put__api_v1_merch_products_productId
+      summary: PUT /api/v1/merch/products/{productId}
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    delete:
+      tags:
+        - FanMerchMediaFinance
+      operationId: delete__api_v1_merch_products_productId
+      summary: DELETE /api/v1/merch/products/{productId}
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/merch/products/{productId}/variants:
+    get:
+      tags:
+        - FanMerchMediaFinance
+      operationId: get__api_v1_merch_products_productId_variants
+      summary: GET /api/v1/merch/products/{productId}/variants
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/merch/orders:
+    post:
+      tags:
+        - FanMerchMediaFinance
+      operationId: post__api_v1_merch_orders
+      summary: POST /api/v1/merch/orders
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    get:
+      tags:
+        - FanMerchMediaFinance
+      operationId: get__api_v1_merch_orders
+      summary: GET /api/v1/merch/orders
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/merch/orders/{orderId}:
+    get:
+      tags:
+        - FanMerchMediaFinance
+      operationId: get__api_v1_merch_orders_orderId
+      summary: GET /api/v1/merch/orders/{orderId}
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/merch/orders/{orderId}/cancel:
+    post:
+      tags:
+        - FanMerchMediaFinance
+      operationId: post__api_v1_merch_orders_orderId_cancel
+      summary: POST /api/v1/merch/orders/{orderId}/cancel
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/merch/orders/{orderId}/status:
+    patch:
+      tags:
+        - FanMerchMediaFinance
+      operationId: patch__api_v1_merch_orders_orderId_status
+      summary: PATCH /api/v1/merch/orders/{orderId}/status
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/media/assets:
+    post:
+      tags:
+        - FanMerchMediaFinance
+      operationId: post__api_v1_media_assets
+      summary: POST /api/v1/media/assets
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    get:
+      tags:
+        - FanMerchMediaFinance
+      operationId: get__api_v1_media_assets
+      summary: GET /api/v1/media/assets
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/media/assets/{assetId}:
+    get:
+      tags:
+        - FanMerchMediaFinance
+      operationId: get__api_v1_media_assets_assetId
+      summary: GET /api/v1/media/assets/{assetId}
+      parameters:
+        - name: assetId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    delete:
+      tags:
+        - FanMerchMediaFinance
+      operationId: delete__api_v1_media_assets_assetId
+      summary: DELETE /api/v1/media/assets/{assetId}
+      parameters:
+        - name: assetId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/media/news:
+    post:
+      tags:
+        - FanMerchMediaFinance
+      operationId: post__api_v1_media_news
+      summary: POST /api/v1/media/news
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    get:
+      tags:
+        - FanMerchMediaFinance
+      operationId: get__api_v1_media_news
+      summary: GET /api/v1/media/news
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/media/news/{articleId}:
+    get:
+      tags:
+        - FanMerchMediaFinance
+      operationId: get__api_v1_media_news_articleId
+      summary: GET /api/v1/media/news/{articleId}
+      parameters:
+        - name: articleId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/media/news/{articleId}/publish:
+    patch:
+      tags:
+        - FanMerchMediaFinance
+      operationId: patch__api_v1_media_news_articleId_publish
+      summary: PATCH /api/v1/media/news/{articleId}/publish
+      parameters:
+        - name: articleId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/media/streams:
+    post:
+      tags:
+        - FanMerchMediaFinance
+      operationId: post__api_v1_media_streams
+      summary: POST /api/v1/media/streams
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/media/streams/{matchId}:
+    get:
+      tags:
+        - FanMerchMediaFinance
+      operationId: get__api_v1_media_streams_matchId
+      summary: GET /api/v1/media/streams/{matchId}
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/finance/budgets:
+    post:
+      tags:
+        - FanMerchMediaFinance
+      operationId: post__api_v1_finance_budgets
+      summary: POST /api/v1/finance/budgets
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    get:
+      tags:
+        - FanMerchMediaFinance
+      operationId: get__api_v1_finance_budgets
+      summary: GET /api/v1/finance/budgets
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/finance/budgets/{budgetId}:
+    get:
+      tags:
+        - FanMerchMediaFinance
+      operationId: get__api_v1_finance_budgets_budgetId
+      summary: GET /api/v1/finance/budgets/{budgetId}
+      parameters:
+        - name: budgetId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/finance/expenses:
+    post:
+      tags:
+        - FanMerchMediaFinance
+      operationId: post__api_v1_finance_expenses
+      summary: POST /api/v1/finance/expenses
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    get:
+      tags:
+        - FanMerchMediaFinance
+      operationId: get__api_v1_finance_expenses
+      summary: GET /api/v1/finance/expenses
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/finance/expenses/{expenseId}/approve:
+    patch:
+      tags:
+        - FanMerchMediaFinance
+      operationId: patch__api_v1_finance_expenses_expenseId_approve
+      summary: PATCH /api/v1/finance/expenses/{expenseId}/approve
+      parameters:
+        - name: expenseId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/finance/prize-distributions:
+    post:
+      tags:
+        - FanMerchMediaFinance
+      operationId: post__api_v1_finance_prize_distributions
+      summary: POST /api/v1/finance/prize-distributions
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    get:
+      tags:
+        - FanMerchMediaFinance
+      operationId: get__api_v1_finance_prize_distributions
+      summary: GET /api/v1/finance/prize-distributions
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/finance/salary-payments:
+    post:
+      tags:
+        - FanMerchMediaFinance
+      operationId: post__api_v1_finance_salary_payments
+      summary: POST /api/v1/finance/salary-payments
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    get:
+      tags:
+        - FanMerchMediaFinance
+      operationId: get__api_v1_finance_salary_payments
+      summary: GET /api/v1/finance/salary-payments
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/finance/summary/{clubId}/{season}:
+    get:
+      tags:
+        - FanMerchMediaFinance
+      operationId: get__api_v1_finance_summary_clubId_season
+      summary: GET /api/v1/finance/summary/{clubId}/{season}
+      parameters:
+        - name: clubId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: season
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/academy/programs:
+    post:
+      tags:
+        - OperationsExpansion
+      operationId: post__api_v1_academy_programs
+      summary: POST /api/v1/academy/programs
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    get:
+      tags:
+        - OperationsExpansion
+      operationId: get__api_v1_academy_programs
+      summary: GET /api/v1/academy/programs
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/academy/enrollments:
+    post:
+      tags:
+        - OperationsExpansion
+      operationId: post__api_v1_academy_enrollments
+      summary: POST /api/v1/academy/enrollments
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/academy/enrollments/{athleteId}:
+    get:
+      tags:
+        - OperationsExpansion
+      operationId: get__api_v1_academy_enrollments_athleteId
+      summary: GET /api/v1/academy/enrollments/{athleteId}
+      parameters:
+        - name: athleteId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/academy/coaches:
+    post:
+      tags:
+        - OperationsExpansion
+      operationId: post__api_v1_academy_coaches
+      summary: POST /api/v1/academy/coaches
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/academy/programs/{programId}/roster:
+    get:
+      tags:
+        - OperationsExpansion
+      operationId: get__api_v1_academy_programs_programId_roster
+      summary: GET /api/v1/academy/programs/{programId}/roster
+      parameters:
+        - name: programId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/training/sessions:
+    post:
+      tags:
+        - OperationsExpansion
+      operationId: post__api_v1_training_sessions
+      summary: POST /api/v1/training/sessions
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    get:
+      tags:
+        - OperationsExpansion
+      operationId: get__api_v1_training_sessions
+      summary: GET /api/v1/training/sessions
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/training/sessions/{sessionId}/attendance:
+    post:
+      tags:
+        - OperationsExpansion
+      operationId: post__api_v1_training_sessions_sessionId_attendance
+      summary: POST /api/v1/training/sessions/{sessionId}/attendance
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    get:
+      tags:
+        - OperationsExpansion
+      operationId: get__api_v1_training_sessions_sessionId_attendance
+      summary: GET /api/v1/training/sessions/{sessionId}/attendance
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/fitness/tests:
+    post:
+      tags:
+        - OperationsExpansion
+      operationId: post__api_v1_fitness_tests
+      summary: POST /api/v1/fitness/tests
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/fitness/athletes/{athleteId}/history:
+    get:
+      tags:
+        - OperationsExpansion
+      operationId: get__api_v1_fitness_athletes_athleteId_history
+      summary: GET /api/v1/fitness/athletes/{athleteId}/history
+      parameters:
+        - name: athleteId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/fitness/athletes/{athleteId}/trend:
+    get:
+      tags:
+        - OperationsExpansion
+      operationId: get__api_v1_fitness_athletes_athleteId_trend
+      summary: GET /api/v1/fitness/athletes/{athleteId}/trend
+      parameters:
+        - name: athleteId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/equipment/items:
+    post:
+      tags:
+        - OperationsExpansion
+      operationId: post__api_v1_equipment_items
+      summary: POST /api/v1/equipment/items
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    get:
+      tags:
+        - OperationsExpansion
+      operationId: get__api_v1_equipment_items
+      summary: GET /api/v1/equipment/items
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/equipment/assignments:
+    post:
+      tags:
+        - OperationsExpansion
+      operationId: post__api_v1_equipment_assignments
+      summary: POST /api/v1/equipment/assignments
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/equipment/assignments/{id}/return:
+    patch:
+      tags:
+        - OperationsExpansion
+      operationId: patch__api_v1_equipment_assignments_id_return
+      summary: PATCH /api/v1/equipment/assignments/{id}/return
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/equipment/maintenance:
+    post:
+      tags:
+        - OperationsExpansion
+      operationId: post__api_v1_equipment_maintenance
+      summary: POST /api/v1/equipment/maintenance
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    get:
+      tags:
+        - OperationsExpansion
+      operationId: get__api_v1_equipment_maintenance
+      summary: GET /api/v1/equipment/maintenance
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/travel/plans:
+    post:
+      tags:
+        - OperationsExpansion
+      operationId: post__api_v1_travel_plans
+      summary: POST /api/v1/travel/plans
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    get:
+      tags:
+        - OperationsExpansion
+      operationId: get__api_v1_travel_plans
+      summary: GET /api/v1/travel/plans
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/travel/plans/{planId}/accommodation:
+    post:
+      tags:
+        - OperationsExpansion
+      operationId: post__api_v1_travel_plans_planId_accommodation
+      summary: POST /api/v1/travel/plans/{planId}/accommodation
+      parameters:
+        - name: planId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/travel/plans/{planId}/transport:
+    post:
+      tags:
+        - OperationsExpansion
+      operationId: post__api_v1_travel_plans_planId_transport
+      summary: POST /api/v1/travel/plans/{planId}/transport
+      parameters:
+        - name: planId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/travel/plans/{planId}/itinerary:
+    get:
+      tags:
+        - OperationsExpansion
+      operationId: get__api_v1_travel_plans_planId_itinerary
+      summary: GET /api/v1/travel/plans/{planId}/itinerary
+      parameters:
+        - name: planId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/volunteers:
+    post:
+      tags:
+        - OperationsExpansion
+      operationId: post__api_v1_volunteers
+      summary: POST /api/v1/volunteers
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    get:
+      tags:
+        - OperationsExpansion
+      operationId: get__api_v1_volunteers
+      summary: GET /api/v1/volunteers
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/volunteers/shifts:
+    post:
+      tags:
+        - OperationsExpansion
+      operationId: post__api_v1_volunteers_shifts
+      summary: POST /api/v1/volunteers/shifts
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/volunteers/shifts/{shiftId}/assign:
+    post:
+      tags:
+        - OperationsExpansion
+      operationId: post__api_v1_volunteers_shifts_shiftId_assign
+      summary: POST /api/v1/volunteers/shifts/{shiftId}/assign
+      parameters:
+        - name: shiftId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/volunteers/shifts/{shiftId}/check-in:
+    patch:
+      tags:
+        - OperationsExpansion
+      operationId: patch__api_v1_volunteers_shifts_shiftId_check_in
+      summary: PATCH /api/v1/volunteers/shifts/{shiftId}/check-in
+      parameters:
+        - name: shiftId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/referees/{refereeId}/evaluations:
+    post:
+      tags:
+        - OperationsExpansion
+      operationId: post__api_v1_referees_refereeId_evaluations
+      summary: POST /api/v1/referees/{refereeId}/evaluations
+      parameters:
+        - name: refereeId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    get:
+      tags:
+        - OperationsExpansion
+      operationId: get__api_v1_referees_refereeId_evaluations
+      summary: GET /api/v1/referees/{refereeId}/evaluations
+      parameters:
+        - name: refereeId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/referees/{refereeId}/stats:
+    get:
+      tags:
+        - OperationsExpansion
+      operationId: get__api_v1_referees_refereeId_stats
+      summary: GET /api/v1/referees/{refereeId}/stats
+      parameters:
+        - name: refereeId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/referees/leaderboard:
+    get:
+      tags:
+        - OperationsExpansion
+      operationId: get__api_v1_referees_leaderboard
+      summary: GET /api/v1/referees/leaderboard
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/fantasy/leagues:
+    post:
+      tags:
+        - OperationsExpansion
+      operationId: post__api_v1_fantasy_leagues
+      summary: POST /api/v1/fantasy/leagues
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/fantasy/leagues/{leagueId}/teams:
+    post:
+      tags:
+        - OperationsExpansion
+      operationId: post__api_v1_fantasy_leagues_leagueId_teams
+      summary: POST /api/v1/fantasy/leagues/{leagueId}/teams
+      parameters:
+        - name: leagueId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/fantasy/leagues/{leagueId}/leaderboard:
+    get:
+      tags:
+        - OperationsExpansion
+      operationId: get__api_v1_fantasy_leagues_leagueId_leaderboard
+      summary: GET /api/v1/fantasy/leagues/{leagueId}/leaderboard
+      parameters:
+        - name: leagueId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/platform/fan/posts:
+    get:
+      tags:
+        - PlatformModules
+      operationId: get__api_v1_platform_fan_posts
+      summary: GET /api/v1/platform/fan/posts
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    post:
+      tags:
+        - PlatformModules
+      operationId: post__api_v1_platform_fan_posts
+      summary: POST /api/v1/platform/fan/posts
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/platform/fan/likes/{targetType}/{targetId}:
+    post:
+      tags:
+        - PlatformModules
+      operationId: post__api_v1_platform_fan_likes_targetType_targetId
+      summary: POST /api/v1/platform/fan/likes/{targetType}/{targetId}
+      parameters:
+        - name: targetType
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: targetId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/platform/fan/polls:
+    get:
+      tags:
+        - PlatformModules
+      operationId: get__api_v1_platform_fan_polls
+      summary: GET /api/v1/platform/fan/polls
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/platform/fan/polls/{pollId}/vote:
+    post:
+      tags:
+        - PlatformModules
+      operationId: post__api_v1_platform_fan_polls_pollId_vote
+      summary: POST /api/v1/platform/fan/polls/{pollId}/vote
+      parameters:
+        - name: pollId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/platform/merch/products:
+    get:
+      tags:
+        - PlatformModules
+      operationId: get__api_v1_platform_merch_products
+      summary: GET /api/v1/platform/merch/products
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    post:
+      tags:
+        - PlatformModules
+      operationId: post__api_v1_platform_merch_products
+      summary: POST /api/v1/platform/merch/products
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/platform/merch/orders:
+    post:
+      tags:
+        - PlatformModules
+      operationId: post__api_v1_platform_merch_orders
+      summary: POST /api/v1/platform/merch/orders
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/platform/news:
+    get:
+      tags:
+        - PlatformModules
+      operationId: get__api_v1_platform_news
+      summary: GET /api/v1/platform/news
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    post:
+      tags:
+        - PlatformModules
+      operationId: post__api_v1_platform_news
+      summary: POST /api/v1/platform/news
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/platform/finance/budgets:
+    get:
+      tags:
+        - PlatformModules
+      operationId: get__api_v1_platform_finance_budgets
+      summary: GET /api/v1/platform/finance/budgets
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    post:
+      tags:
+        - PlatformModules
+      operationId: post__api_v1_platform_finance_budgets
+      summary: POST /api/v1/platform/finance/budgets
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/platform/finance/expenses:
+    get:
+      tags:
+        - PlatformModules
+      operationId: get__api_v1_platform_finance_expenses
+      summary: GET /api/v1/platform/finance/expenses
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    post:
+      tags:
+        - PlatformModules
+      operationId: post__api_v1_platform_finance_expenses
+      summary: POST /api/v1/platform/finance/expenses
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/platform/training/teams/{teamId}/sessions:
+    get:
+      tags:
+        - PlatformModules
+      operationId: get__api_v1_platform_training_teams_teamId_sessions
+      summary: GET /api/v1/platform/training/teams/{teamId}/sessions
+      parameters:
+        - name: teamId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/platform/training/sessions:
+    post:
+      tags:
+        - PlatformModules
+      operationId: post__api_v1_platform_training_sessions
+      summary: POST /api/v1/platform/training/sessions
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/platform/academy/programs:
+    get:
+      tags:
+        - PlatformModules
+      operationId: get__api_v1_platform_academy_programs
+      summary: GET /api/v1/platform/academy/programs
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/platform/equipment:
+    get:
+      tags:
+        - PlatformModules
+      operationId: get__api_v1_platform_equipment
+      summary: GET /api/v1/platform/equipment
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/platform/travel/teams/{teamId}:
+    get:
+      tags:
+        - PlatformModules
+      operationId: get__api_v1_platform_travel_teams_teamId
+      summary: GET /api/v1/platform/travel/teams/{teamId}
+      parameters:
+        - name: teamId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/platform/volunteers:
+    get:
+      tags:
+        - PlatformModules
+      operationId: get__api_v1_platform_volunteers
+      summary: GET /api/v1/platform/volunteers
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/platform/matches/{matchId}/referee-evaluations:
+    post:
+      tags:
+        - PlatformModules
+      operationId: post__api_v1_platform_matches_matchId_referee_evaluations
+      summary: POST /api/v1/platform/matches/{matchId}/referee-evaluations
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/platform/fantasy/leagues:
+    get:
+      tags:
+        - PlatformModules
+      operationId: get__api_v1_platform_fantasy_leagues
+      summary: GET /api/v1/platform/fantasy/leagues
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    post:
+      tags:
+        - PlatformModules
+      operationId: post__api_v1_platform_fantasy_leagues
+      summary: POST /api/v1/platform/fantasy/leagues
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/platform/fantasy/leagues/{fantasyLeagueId}/leaderboard:
+    get:
+      tags:
+        - PlatformModules
+      operationId: get__api_v1_platform_fantasy_leagues_fantasyLeagueId_leaderboard
+      summary: GET /api/v1/platform/fantasy/leagues/{fantasyLeagueId}/leaderboard
+      parameters:
+        - name: fantasyLeagueId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/predictions/matches/{matchId}/generate:
+    post:
+      tags:
+        - PredictionApi
+      operationId: post__api_v1_predictions_matches_matchId_generate
+      summary: POST /api/v1/predictions/matches/{matchId}/generate
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/predictions/matches/{matchId}:
+    get:
+      tags:
+        - PredictionApi
+      operationId: get__api_v1_predictions_matches_matchId
+      summary: GET /api/v1/predictions/matches/{matchId}
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/predictions/matches/{matchId}/history:
+    get:
+      tags:
+        - PredictionApi
+      operationId: get__api_v1_predictions_matches_matchId_history
+      summary: GET /api/v1/predictions/matches/{matchId}/history
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/predictions/athletes/{athleteId}/performance:
+    get:
+      tags:
+        - PredictionApi
+      operationId: get__api_v1_predictions_athletes_athleteId_performance
+      summary: GET /api/v1/predictions/athletes/{athleteId}/performance
+      parameters:
+        - name: athleteId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/predictions/athletes/{athleteId}/injury-risk:
+    get:
+      tags:
+        - PredictionApi
+      operationId: get__api_v1_predictions_athletes_athleteId_injury_risk
+      summary: GET /api/v1/predictions/athletes/{athleteId}/injury-risk
+      parameters:
+        - name: athleteId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/predictions/model/retrain:
+    post:
+      tags:
+        - PredictionApi
+      operationId: post__api_v1_predictions_model_retrain
+      summary: POST /api/v1/predictions/model/retrain
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/predictions/model/status:
+    get:
+      tags:
+        - PredictionApi
+      operationId: get__api_v1_predictions_model_status
+      summary: GET /api/v1/predictions/model/status
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+
 components:
   securitySchemes:
     bearerAuth:
@@ -7941,3 +10859,4 @@ components:
         message: { type: string }
         path: { type: string }
         validationErrors: { type: object, additionalProperties: { type: string } }
+

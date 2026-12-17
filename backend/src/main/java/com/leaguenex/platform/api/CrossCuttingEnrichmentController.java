@@ -31,6 +31,14 @@ public class CrossCuttingEnrichmentController {
         this.scopedAccessService = scopedAccessService;
     }
 
+    @GetMapping("/users/me/profile")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getMyProfile(Authentication auth) {
+        UUID userId = scopedAccessService.currentUserId(auth);
+        return ResponseEntity.ok(ApiResponse.ok(jdbcTemplate.queryForMap(
+                "SELECT id, email, first_name, last_name, bio, avatar_url, preferred_language, two_factor_enabled, marketing_opt_in FROM users WHERE id = ?",
+                userId)));
+    }
+
     @PatchMapping("/users/me/profile")
     @Transactional
     public ResponseEntity<ApiResponse<Map<String, Object>>> updateMyProfile(
@@ -69,25 +77,52 @@ public class CrossCuttingEnrichmentController {
                 "SELECT id, preferred_language, marketing_opt_in FROM users WHERE id = ?", userId)));
     }
 
+    @PatchMapping("/users/me/preferences")
+    @Transactional
+    public ResponseEntity<ApiResponse<Map<String, Object>>> updateMyUserPreferences(
+            Authentication auth, @RequestBody Map<String, Object> body) {
+        UUID userId = scopedAccessService.currentUserId(auth);
+        Boolean optIn = body.get("marketingOptIn") != null ? Boolean.valueOf(String.valueOf(body.get("marketingOptIn"))) : null;
+        return ResponseEntity.ok(ApiResponse.ok(jdbcTemplate.queryForMap(
+                "UPDATE users SET preferred_language = COALESCE(?, preferred_language), marketing_opt_in = COALESCE(?, marketing_opt_in), updated_at = now() WHERE id = ? RETURNING id, preferred_language, marketing_opt_in",
+                body.get("preferredLanguage"), optIn, userId)));
+    }
+
+    @GetMapping("/athletes/{athleteId}/physical")
+    @PreAuthorize("hasAuthority('ATHLETE_READ')")
+    public ResponseEntity<ApiResponse<java.util.List<Map<String, Object>>>> getAthletePhysical(@PathVariable UUID athleteId) {
+        return ResponseEntity.ok(ApiResponse.ok(jdbcTemplate.queryForList(
+                "SELECT id, athlete_id, sport_id, height_cm, weight_kg, dominant_side, primary_position FROM athlete_sport_profiles WHERE athlete_id = ?",
+                athleteId)));
+    }
+
     @PatchMapping("/athletes/{athleteId}/physical")
     @PreAuthorize("hasAuthority('ATHLETE_WRITE')")
     @Transactional
-    public ResponseEntity<ApiResponse<Map<String, Object>>> updateAthletePhysical(
+    public ResponseEntity<ApiResponse<java.util.List<Map<String, Object>>>> updateAthletePhysical(
             @PathVariable UUID athleteId, @RequestBody Map<String, Object> body) {
         BigDecimal height = body.get("heightCm") != null ? new BigDecimal(String.valueOf(body.get("heightCm"))) : null;
         BigDecimal weight = body.get("weightKg") != null ? new BigDecimal(String.valueOf(body.get("weightKg"))) : null;
-        Map<String, Object> row = jdbcTemplate.queryForMap(
+        java.util.List<Map<String, Object>> rows = jdbcTemplate.queryForList(
                 """
-                UPDATE athletes
+                UPDATE athlete_sport_profiles
                 SET height_cm = COALESCE(?, height_cm),
                     weight_kg = COALESCE(?, weight_kg),
-                    dominant_hand_or_foot = COALESCE(?, dominant_hand_or_foot),
+                    dominant_side = COALESCE(?, dominant_side),
                     updated_at = now()
-                WHERE id = ?
-                RETURNING id, height_cm, weight_kg, dominant_hand_or_foot
+                WHERE athlete_id = ?
+                RETURNING id, athlete_id, sport_id, height_cm, weight_kg, dominant_side
                 """,
                 height, weight, body.get("dominantSide"), athleteId);
-        return ResponseEntity.ok(ApiResponse.ok(row));
+        return ResponseEntity.ok(ApiResponse.ok(rows));
+    }
+
+    @GetMapping("/athletes/{athleteId}/identity")
+    @PreAuthorize("hasAuthority('ATHLETE_READ')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getAthleteIdentity(@PathVariable UUID athleteId) {
+        return ResponseEntity.ok(ApiResponse.ok(jdbcTemplate.queryForMap(
+                "SELECT id, nationality, passport_number, emergency_contact_name, emergency_contact_phone FROM athletes WHERE id = ?",
+                athleteId)));
     }
 
     @PatchMapping("/athletes/{athleteId}/identity")
@@ -98,13 +133,13 @@ public class CrossCuttingEnrichmentController {
         Map<String, Object> row = jdbcTemplate.queryForMap(
                 """
                 UPDATE athletes
-                SET nationality_code = COALESCE(?, nationality_code),
+                SET nationality = COALESCE(?, nationality),
                     passport_number = COALESCE(?, passport_number),
                     emergency_contact_name = COALESCE(?, emergency_contact_name),
                     emergency_contact_phone = COALESCE(?, emergency_contact_phone),
                     updated_at = now()
                 WHERE id = ?
-                RETURNING id, nationality_code, passport_number, emergency_contact_name, emergency_contact_phone
+                RETURNING id, nationality, passport_number, emergency_contact_name, emergency_contact_phone
                 """,
                 body.get("nationality"), body.get("passportNumber"),
                 body.get("emergencyContactName"), body.get("emergencyContactPhone"), athleteId);

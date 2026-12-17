@@ -1,9 +1,11 @@
 package com.leaguenex.platform.api;
 
 import com.leaguenex.common.api.ApiResponse;
+import com.leaguenex.common.exception.BusinessRuleException;
 import com.leaguenex.common.exception.ResourceNotFoundException;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -39,16 +41,51 @@ public class PredictionApiController {
             throw new ResourceNotFoundException("No trained champion ML model run found");
         }
         UUID modelRunId = (UUID) runs.get(0).get("id");
+        Map<String, Object> match = jdbcTemplate.queryForMap(
+                "SELECT home_team_id, away_team_id FROM matches WHERE id = ?", matchId);
+        UUID homeTeamId = (UUID) match.get("home_team_id");
+        UUID awayTeamId = (UUID) match.get("away_team_id");
+
+        double homeRate = computeTeamWinRate(homeTeamId);
+        double awayRate = computeTeamWinRate(awayTeamId);
+        double sum = homeRate + awayRate;
+        BigDecimal homeProb = sum > 0
+                ? BigDecimal.valueOf(0.8 * (homeRate / sum)).setScale(4, RoundingMode.HALF_UP)
+                : new BigDecimal("0.4000");
+        BigDecimal awayProb = sum > 0
+                ? BigDecimal.valueOf(0.8 * (awayRate / sum)).setScale(4, RoundingMode.HALF_UP)
+                : new BigDecimal("0.4000");
+        BigDecimal drawProb = BigDecimal.ONE.subtract(homeProb).subtract(awayProb);
+        BigDecimal confidence = homeProb.max(awayProb).max(drawProb);
+
         Map<String, Object> created = jdbcTemplate.queryForMap(
                 """
                 INSERT INTO match_predictions (match_id, model_run_id, home_win_prob, draw_prob, away_win_prob, confidence)
                 VALUES (?, ?, ?, ?, ?, ?)
                 RETURNING *
                 """,
-                matchId, modelRunId, new BigDecimal("0.4500"), new BigDecimal("0.2500"),
-                new BigDecimal("0.3000"), new BigDecimal("0.7000")
+                matchId, modelRunId, homeProb, drawProb, awayProb, confidence
         );
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(created));
+    }
+
+    private double computeTeamWinRate(UUID teamId) {
+        List<Map<String, Object>> stats = jdbcTemplate.queryForList(
+                """
+                SELECT m.home_team_id, mr.home_score, mr.away_score
+                FROM matches m JOIN match_results mr ON mr.match_id = m.id
+                WHERE mr.verified = true AND (m.home_team_id = ? OR m.away_team_id = ?)
+                """,
+                teamId, teamId);
+        if (stats.isEmpty()) return 0.5;
+        long wins = 0;
+        for (Map<String, Object> r : stats) {
+            boolean isHome = teamId.equals(r.get("home_team_id"));
+            int hs = ((Number) r.get("home_score")).intValue();
+            int as = ((Number) r.get("away_score")).intValue();
+            if ((isHome && hs > as) || (!isHome && as > hs)) wins++;
+        }
+        return Math.max(0.1, (double) wins / stats.size());
     }
 
     @GetMapping("/matches/{matchId}")
@@ -83,7 +120,7 @@ public class PredictionApiController {
                 "SELECT athlete_id, injury_risk_score, cluster_label, created_at FROM player_performance_predictions WHERE athlete_id = ? ORDER BY created_at DESC LIMIT 1",
                 athleteId);
         if (rows.isEmpty()) {
-            return ResponseEntity.ok(ApiResponse.ok(Map.of("athleteId", athleteId, "injuryRiskScore", 0.0)));
+            throw new ResourceNotFoundException("No injury-risk prediction found for athlete " + athleteId);
         }
         return ResponseEntity.ok(ApiResponse.ok(rows.get(0)));
     }

@@ -250,10 +250,20 @@ public class FanMerchMediaFinanceController {
     @Transactional
     public ResponseEntity<ApiResponse<Map<String, Object>>> cancelMerchOrder(Authentication auth, @PathVariable UUID orderId) {
         UUID userId = scopedAccessService.currentUserId(auth);
-        Map<String, Object> row = jdbcTemplate.queryForMap(
-                "UPDATE merch_orders SET status = 'CANCELLED' WHERE id = ? AND user_id = ? AND status = 'PENDING' RETURNING *",
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                "UPDATE merch_orders SET status = 'CANCELLED' WHERE id = ? AND user_id = ? AND status IN ('PENDING', 'CONFIRMED') RETURNING *",
                 orderId, userId);
-        return ResponseEntity.ok(ApiResponse.ok(row));
+        if (rows.isEmpty()) {
+            throw new BusinessRuleException("Order not found or cannot be cancelled");
+        }
+        List<Map<String, Object>> items = jdbcTemplate.queryForList(
+                "SELECT variant_id, quantity FROM merch_order_items WHERE order_id = ?", orderId);
+        for (Map<String, Object> item : items) {
+            jdbcTemplate.update(
+                    "UPDATE product_variants SET stock_quantity = stock_quantity + ? WHERE id = ?",
+                    ((Number) item.get("quantity")).intValue(), item.get("variant_id"));
+        }
+        return ResponseEntity.ok(ApiResponse.ok(rows.get(0)));
     }
 
     @PatchMapping("/merch/orders/{orderId}/status")
