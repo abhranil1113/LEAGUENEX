@@ -5,6 +5,17 @@ export function ContractsAndTransfersPage() {
   const { api, stomp } = useAuth();
   const [contracts, setContracts] = useState<GenericRecord[]>([]);
   const [transfers, setTransfers] = useState<GenericRecord[]>([]);
+  const [selectedContractId, setSelectedContractId] = useState('');
+  const [contractDetail, setContractDetail] = useState<GenericRecord | null>(null);
+  const [contractSalaryEdit, setContractSalaryEdit] = useState('');
+  const [contractDocFileId, setContractDocFileId] = useState('');
+  const [contractDocMeta, setContractDocMeta] = useState<GenericRecord[] | null>(null);
+
+  const [selectedTransferId, setSelectedTransferId] = useState('');
+  const [transferDetail, setTransferDetail] = useState<GenericRecord | null>(null);
+  const [transferHistory, setTransferHistory] = useState<GenericRecord[]>([]);
+  const [transferApprovals, setTransferApprovals] = useState<GenericRecord[]>([]);
+
   const [contractForm, setContractForm] = useState({ athleteId: '', teamId: '', contractNumber: '', startDate: '', salaryAmount: '' });
   const [transferForm, setTransferForm] = useState({ athleteId: '', fromTeamId: '', toTeamId: '', transferType: 'PERMANENT', transferFee: '' });
   const [msg, setMsg] = useState<string | null>(null);
@@ -23,6 +34,29 @@ export function ContractsAndTransfersPage() {
     }
   }, [api]);
 
+  const loadContractDetail = useCallback(async (id: string) => {
+    if (!id) return;
+    const [detail, doc] = await Promise.all([
+      api.regContractTransfer.getContract(id),
+      api.regContractTransfer.getContractDocument(id).catch(() => null),
+    ]);
+    setContractDetail(detail);
+    setContractSalaryEdit(String(detail.salaryAmount ?? ''));
+    setContractDocMeta(doc);
+  }, [api]);
+
+  const loadTransferDetail = useCallback(async (id: string) => {
+    if (!id) return;
+    const [detail, hist, appr] = await Promise.all([
+      api.regContractTransfer.getTransfer(id),
+      api.regContractTransfer.getTransferHistory(id).catch(() => []),
+      api.regContractTransfer.getTransferApprovals(id).catch(() => []),
+    ]);
+    setTransferDetail(detail);
+    setTransferHistory(Array.isArray(hist) ? hist : []);
+    setTransferApprovals(Array.isArray(appr) ? appr : []);
+  }, [api]);
+
   useEffect(() => {
     void load();
     const unsub = stomp.subscribeUserTransfers(() => {
@@ -30,6 +64,14 @@ export function ContractsAndTransfersPage() {
     });
     return () => unsub();
   }, [load, stomp]);
+
+  useEffect(() => {
+    if (selectedContractId) void loadContractDetail(selectedContractId);
+  }, [selectedContractId, loadContractDetail]);
+
+  useEffect(() => {
+    if (selectedTransferId) void loadTransferDetail(selectedTransferId);
+  }, [selectedTransferId, loadTransferDetail]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -118,7 +160,15 @@ export function ContractsAndTransfersPage() {
             rows={contracts}
             keyExtractor={(r) => String(r.id)}
             columns={[
-              { key: 'num', header: 'Contract #', render: (r) => <strong>{String(r.contractNumber)}</strong> },
+              {
+                key: 'num',
+                header: 'Contract #',
+                render: (r) => (
+                  <button type="button" className="lx-btn lx-btn-outline" onClick={() => setSelectedContractId(String(r.id))}>
+                    {String(r.contractNumber)}
+                  </button>
+                ),
+              },
               { key: 'status', header: 'Status', render: (r) => <StatusBadge status={String(r.contractStatus)} /> },
               {
                 key: 'act',
@@ -139,22 +189,34 @@ export function ContractsAndTransfersPage() {
             rows={transfers}
             keyExtractor={(r) => String(r.id)}
             columns={[
-              { key: 'type', header: 'Type', render: (r) => <strong>{String(r.transferType)}</strong> },
+              {
+                key: 'type',
+                header: 'Type',
+                render: (r) => (
+                  <button type="button" className="lx-btn lx-btn-outline" onClick={() => setSelectedTransferId(String(r.id))}>
+                    {String(r.transferType)}
+                  </button>
+                ),
+              },
               { key: 'status', header: 'Status', render: (r) => <StatusBadge status={String(r.status)} /> },
               {
                 key: 'act',
                 header: 'Workflow',
                 render: (r) => (
-                  <div style={{ display: 'flex', gap: 6 }}>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                     {r.status === 'REQUESTED' && (
                       <button type="button" className="lx-btn lx-btn-outline" onClick={() => void api.regContractTransfer.submitTransfer(String(r.id)).then(load)}>Submit</button>
                     )}
                     {r.status === 'UNDER_REVIEW' && (
-                      <button type="button" className="lx-btn lx-btn-gold" onClick={() => void api.regContractTransfer.approveTransfer(String(r.id)).then(load)}>Approve</button>
+                      <>
+                        <button type="button" className="lx-btn lx-btn-gold" onClick={() => void api.regContractTransfer.approveTransfer(String(r.id)).then(load)}>Approve</button>
+                        <button type="button" className="lx-btn lx-btn-danger" onClick={() => void api.regContractTransfer.rejectTransfer(String(r.id), 'Rejected', `rej-${Date.now()}`).then(load)}>Reject</button>
+                      </>
                     )}
                     {r.status === 'APPROVED' && (
                       <button type="button" className="lx-btn lx-btn-primary" onClick={() => void api.regContractTransfer.completeTransfer(String(r.id)).then(load)}>Complete</button>
                     )}
+                    <button type="button" className="lx-btn lx-btn-outline" onClick={() => void api.regContractTransfer.cancelTransfer(String(r.id)).then(load)}>Cancel</button>
                   </div>
                 ),
               },
@@ -162,6 +224,47 @@ export function ContractsAndTransfersPage() {
           />
         </div>
       </div>
+
+      {selectedContractId && contractDetail && (
+        <div className="lx-card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <h3 style={{ margin: 0 }}>Contract Detail: {String(contractDetail.contractNumber)}</h3>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              await api.regContractTransfer.updateContract(selectedContractId, { salaryAmount: Number(contractSalaryEdit) });
+              setMsg('Contract updated');
+              await loadContractDetail(selectedContractId);
+            }}
+            style={{ display: 'flex', gap: 8 }}
+          >
+            <input type="number" className="lx-input" style={{ maxWidth: 200 }} placeholder="Salary Amount" value={contractSalaryEdit} onChange={(e) => setContractSalaryEdit(e.target.value)} />
+            <button type="submit" className="lx-btn lx-btn-primary">Update Salary</button>
+          </form>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              await api.regContractTransfer.uploadContractDocument(selectedContractId, { fileUploadId: contractDocFileId });
+              setContractDocFileId('');
+              setMsg('Contract document linked');
+              await loadContractDetail(selectedContractId);
+            }}
+            style={{ display: 'flex', gap: 8 }}
+          >
+            <input className="lx-input" placeholder="Signed File Upload UUID" value={contractDocFileId} onChange={(e) => setContractDocFileId(e.target.value)} required />
+            <button type="submit" className="lx-btn lx-btn-outline">Attach Document</button>
+          </form>
+          <div className="lx-muted" style={{ fontSize: 12 }}>Document: {contractDocMeta ? JSON.stringify(contractDocMeta) : 'None attached'}</div>
+        </div>
+      )}
+
+      {selectedTransferId && transferDetail && (
+        <div className="lx-card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <h3 style={{ margin: 0 }}>Transfer Audit: {String(transferDetail.id).slice(0, 8)}</h3>
+          <div className="lx-muted" style={{ fontSize: 12 }}>
+            History entries: {transferHistory.length} • Approvals: {transferApprovals.length}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

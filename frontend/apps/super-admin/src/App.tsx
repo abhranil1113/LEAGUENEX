@@ -18,6 +18,7 @@ import {
   FileVaultPage,
   ForgotPasswordPage,
   LoginPage,
+  MatchLiveConsolePage,
   NavGroup,
   NotificationsPage,
   PortalBranding,
@@ -26,6 +27,7 @@ import {
   ProtectedRoute,
   RegisterPage,
   SearchPage,
+  StandingsRankingsPage,
 } from '@leaguenex/shared';
 import { SuperAdminDashboard } from './pages/SuperAdminDashboard';
 import { UsersAndRolesPage } from './pages/UsersAndRolesPage';
@@ -70,10 +72,12 @@ const NAV_GROUPS: NavGroup[] = [
   },
   {
     id: 'security',
-    title: 'FILES & GOVERNANCE',
+    title: 'FILES & OVERSIGHT',
     defaultOpen: false,
     items: [
       { to: '/files', label: 'File Vault & Scan', icon: <FolderLock size={17} />, permission: 'IDENTITY_MANAGE' },
+      { to: '/matches', label: 'Match & Result Oversight', icon: <Activity size={17} />, permission: 'MATCH_OPERATE' },
+      { to: '/standings', label: 'Standings & Rankings', icon: <Trophy size={17} /> },
     ],
   },
 ];
@@ -105,6 +109,8 @@ export function App() {
           <Route path="/orgs-sports" element={<PortalFrame><OrganizationsAndSportsPage /></PortalFrame>} />
           <Route path="/system-ops" element={<PortalFrame><SystemOpsPage /></PortalFrame>} />
           <Route path="/files" element={<PortalFrame><FileVaultPage canScan /></PortalFrame>} />
+          <Route path="/matches" element={<PortalFrame><MatchLiveConsolePage canVerify /></PortalFrame>} />
+          <Route path="/standings" element={<PortalFrame><StandingsRankingsPage canRecalculate /></PortalFrame>} />
 
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

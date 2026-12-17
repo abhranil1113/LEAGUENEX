@@ -8,6 +8,18 @@ export function AthleteSelfServicePage() {
   const [phoneNumber, setPhoneNumber] = useState('');
   const [regs, setRegs] = useState<GenericRecord[]>([]);
   const [cases, setCases] = useState<GenericRecord[]>([]);
+  const [documents, setDocuments] = useState<GenericRecord[]>([]);
+  const [contracts, setContracts] = useState<GenericRecord[]>([]);
+  const [transfers, setTransfers] = useState<GenericRecord[]>([]);
+  const [stats, setStats] = useState<GenericRecord[] | null>(null);
+  const [matchStats, setMatchStats] = useState<GenericRecord[]>([]);
+  const [rankings, setRankings] = useState<GenericRecord[]>([]);
+  const [perfAnalytics, setPerfAnalytics] = useState<GenericRecord | null>(null);
+  const [suspensions, setSuspensions] = useState<GenericRecord[]>([]);
+  const [selectedCaseId, setSelectedCaseId] = useState('');
+  const [caseAppeals, setCaseAppeals] = useState<GenericRecord[]>([]);
+  const [appealReason, setAppealReason] = useState('');
+  const [docForm, setDocForm] = useState({ documentType: 'ID_CARD', fileUploadId: '' });
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
@@ -18,12 +30,29 @@ export function AthleteSelfServicePage() {
       setDisplayName(String(p.displayName || ''));
       setPhoneNumber(String(p.phoneNumber || ''));
       if (p?.id) {
-        const [r, c] = await Promise.all([
-          api.athlete.getAthleteRegistrations(String(p.id)),
-          api.athlete.getAthleteDisciplinaryCases(String(p.id)),
+        const id = String(p.id);
+        const [r, c, docs, cnt, trf, st, ms, rnk, perf, susp] = await Promise.all([
+          api.athlete.getAthleteRegistrations(id),
+          api.athlete.getAthleteDisciplinaryCases(id),
+          api.athlete.listAthleteDocuments(id).catch(() => []),
+          api.athlete.getAthleteContracts(id).catch(() => []),
+          api.athlete.getAthleteTransfers(id).catch(() => []),
+          api.athlete.getAthleteStatistics(id).catch(() => null),
+          api.athlete.getAthleteMatchStatistics(id).catch(() => []),
+          api.athlete.getAthleteRankings(id).catch(() => []),
+          api.disciplineNotifyAnalytics.getAthletePerformanceAnalytics(id).catch(() => null),
+          api.athlete.getAthleteSuspensions(id).catch(() => []),
         ]);
         setRegs(r || []);
         setCases(c || []);
+        setDocuments(Array.isArray(docs) ? docs : []);
+        setContracts(Array.isArray(cnt) ? cnt : []);
+        setTransfers(Array.isArray(trf) ? trf : []);
+        setStats(st);
+        setMatchStats(Array.isArray(ms) ? ms : []);
+        setRankings(Array.isArray(rnk) ? rnk : []);
+        setPerfAnalytics(perf);
+        setSuspensions(Array.isArray(susp) ? susp : []);
       }
     } catch (error) {
       setErr(error instanceof ApiClientError ? error.message : 'Unable to load linked athlete details');
@@ -33,6 +62,11 @@ export function AthleteSelfServicePage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (!selectedCaseId) return;
+    void api.disciplineNotifyAnalytics.listCaseAppeals(selectedCaseId).then((a) => setCaseAppeals(a || [])).catch(() => setCaseAppeals([]));
+  }, [api, selectedCaseId]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -68,6 +102,16 @@ export function AthleteSelfServicePage() {
         <button type="submit" className="lx-btn lx-btn-primary" style={{ alignSelf: 'flex-start' }}>Save Athlete Profile</button>
       </form>
 
+      <div className="lx-card">
+        <h3 style={{ marginTop: 0 }}>My Performance & Career Summary</h3>
+        <div className="lx-muted" style={{ fontSize: 12 }}>
+          Contracts: {contracts.length} • Transfers: {transfers.length} • Match Stats: {matchStats.length} • Rankings: {rankings.length} • Suspensions: {suspensions.length}
+        </div>
+        <div className="lx-muted" style={{ fontSize: 12, marginTop: 4 }}>
+          Stats: {stats ? JSON.stringify(stats) : 'N/A'} | Performance: {perfAnalytics ? JSON.stringify(perfAnalytics) : 'N/A'}
+        </div>
+      </div>
+
       <div className="lx-grid-2">
         <div className="lx-card">
           <h3 style={{ marginTop: 0 }}>My Registrations ({regs.length})</h3>
@@ -81,17 +125,73 @@ export function AthleteSelfServicePage() {
             ]}
           />
         </div>
-        <div className="lx-card">
-          <h3 style={{ marginTop: 0 }}>Disciplinary History ({cases.length})</h3>
+
+        <div className="lx-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <h3 style={{ margin: 0 }}>My Documents ({documents.length})</h3>
+          {Boolean(profile?.id) && (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                await api.athlete.addAthleteDocument(String(profile?.id), docForm);
+                setDocForm({ documentType: 'ID_CARD', fileUploadId: '' });
+                setMsg('Document added');
+                await load();
+              }}
+              style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: 6 }}
+            >
+              <input className="lx-input" placeholder="Document Type" value={docForm.documentType} onChange={(e) => setDocForm({ ...docForm, documentType: e.target.value })} required />
+              <input className="lx-input" placeholder="File Upload UUID" value={docForm.fileUploadId} onChange={(e) => setDocForm({ ...docForm, fileUploadId: e.target.value })} required />
+              <button type="submit" className="lx-btn lx-btn-primary">Attach</button>
+            </form>
+          )}
           <DataTable
-            rows={cases}
+            rows={documents}
             keyExtractor={(r, i) => `${r.id || i}`}
             columns={[
-              { key: 'title', header: 'Case', render: (r) => <strong>{String(r.title || r.caseNumber || '')}</strong> },
-              { key: 'status', header: 'Status', render: (r) => <StatusBadge status={String(r.status)} /> },
+              { key: 'type', header: 'Type', render: (r) => String(r.documentType || '') },
+              { key: 'status', header: 'Verification', render: (r) => <StatusBadge status={String(r.verificationStatus || 'PENDING')} /> },
             ]}
           />
         </div>
+      </div>
+
+      <div className="lx-card">
+        <h3 style={{ marginTop: 0 }}>Disciplinary History & Appeals ({cases.length})</h3>
+        <DataTable
+          rows={cases}
+          keyExtractor={(r, i) => `${r.id || i}`}
+          columns={[
+            {
+              key: 'title',
+              header: 'Case',
+              render: (r) => (
+                <button type="button" className="lx-btn lx-btn-outline" onClick={() => setSelectedCaseId(String(r.id))}>
+                  {String(r.title || r.caseNumber || r.id)}
+                </button>
+              ),
+            },
+            { key: 'status', header: 'Status', render: (r) => <StatusBadge status={String(r.status)} /> },
+          ]}
+        />
+        {selectedCaseId && (
+          <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <h4 style={{ margin: 0 }}>Appeals for Case {selectedCaseId.slice(0, 8)} ({caseAppeals.length})</h4>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                await api.disciplineNotifyAnalytics.createAppeal(selectedCaseId, { reason: appealReason });
+                setAppealReason('');
+                setMsg('Appeal submitted');
+                const updated = await api.disciplineNotifyAnalytics.listCaseAppeals(selectedCaseId);
+                setCaseAppeals(updated || []);
+              }}
+              style={{ display: 'flex', gap: 8 }}
+            >
+              <input className="lx-input" placeholder="Appeal grounds / reason" value={appealReason} onChange={(e) => setAppealReason(e.target.value)} required />
+              <button type="submit" className="lx-btn lx-btn-gold">Submit Appeal</button>
+            </form>
+          </div>
+        )}
       </div>
     </div>
   );

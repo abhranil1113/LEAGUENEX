@@ -191,6 +191,7 @@ export function FileVaultPage({
 export function StandingsRankingsPage({ canRecalculate = false }: { canRecalculate?: boolean }) {
   const { api, stomp } = useAuth();
   const [competitionId, setCompetitionId] = useState('');
+  const [rankingType, setRankingType] = useState('POINTS');
   const [standings, setStandings] = useState<GenericRecord[]>([]);
   const [teamRankings, setTeamRankings] = useState<GenericRecord[]>([]);
   const [athleteRankings, setAthleteRankings] = useState<GenericRecord[]>([]);
@@ -205,8 +206,12 @@ export function StandingsRankingsPage({ canRecalculate = false }: { canRecalcula
         competitionId.trim()
           ? api.matchStandings.getCompetitionStandings(competitionId.trim())
           : api.matchStandings.listStandings(),
-        api.matchStandings.listTeamRankings({ competitionId: competitionId.trim() || undefined, page: 0, size: 10 }),
-        api.matchStandings.listAthleteRankings({ competitionId: competitionId.trim() || undefined, page: 0, size: 10 }),
+        competitionId.trim()
+          ? api.matchStandings.getTeamRankingsByCompetition(competitionId.trim(), rankingType, { page: 0, size: 10 })
+          : api.matchStandings.listTeamRankings({ page: 0, size: 10 }),
+        competitionId.trim()
+          ? api.matchStandings.getAthleteRankingsByCompetition(competitionId.trim(), rankingType, { page: 0, size: 10 })
+          : api.matchStandings.listAthleteRankings({ page: 0, size: 10 }),
       ]);
       setStandings(st || []);
       setTeamRankings(tr.content || []);
@@ -241,6 +246,13 @@ export function StandingsRankingsPage({ canRecalculate = false }: { canRecalcula
           value={competitionId}
           onChange={(e) => setCompetitionId(e.target.value)}
           placeholder="Optional competition UUID"
+        />
+        <input
+          className="lx-input"
+          style={{ maxWidth: 160 }}
+          value={rankingType}
+          onChange={(e) => setRankingType(e.target.value.toUpperCase())}
+          placeholder="Ranking Type"
         />
         <button type="button" className="lx-btn lx-btn-outline" onClick={() => void loadStandings()}>
           Load Standings
@@ -345,14 +357,24 @@ export function MatchLiveConsolePage({ canVerify = false }: { canVerify?: boolea
   const { api, stomp } = useAuth();
   const [matches, setMatches] = useState<GenericRecord[]>([]);
   const [selectedMatchId, setSelectedMatchId] = useState('');
+  const [matchDetail, setMatchDetail] = useState<GenericRecord | null>(null);
+  const [fixtureIdInput, setFixtureIdInput] = useState('');
   const [events, setEvents] = useState<GenericRecord[]>([]);
   const [lineups, setLineups] = useState<GenericRecord[]>([]);
+  const [officials, setOfficials] = useState<GenericRecord[]>([]);
+  const [teamStats, setTeamStats] = useState<GenericRecord[]>([]);
+  const [athleteStats, setAthleteStats] = useState<GenericRecord[]>([]);
+  const [reconciliation, setReconciliation] = useState<GenericRecord | null>(null);
+  const [officialForm, setOfficialForm] = useState({ officialUserId: '', officialRole: 'REFEREE' });
+  const [lineupForm, setLineupForm] = useState({ teamId: '', athleteId: '', jerseyNumber: '10', lineupRole: 'STARTER' });
+  const [statForm, setStatForm] = useState({ teamId: '', athleteId: '', statType: 'GOALS', statValue: '1' });
   const [eventType, setEventType] = useState('GOAL');
   const [elapsedSeconds, setElapsedSeconds] = useState('60');
   const [periodLabel, setPeriodLabel] = useState('1H');
   const [homeScore, setHomeScore] = useState('0');
   const [awayScore, setAwayScore] = useState('0');
   const [resultType, setResultType] = useState('HOME_WIN');
+  const [actionReason, setActionReason] = useState('Operational decision');
   const [liveLog, setLiveLog] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -372,16 +394,40 @@ export function MatchLiveConsolePage({ canVerify = false }: { canVerify?: boolea
   const loadMatchDetails = useCallback(async (matchId: string) => {
     if (!matchId) return;
     try {
-      const [ev, lu] = await Promise.all([
+      const [detail, ev, lu, off, ts, as] = await Promise.all([
+        api.matchStandings.getMatch(matchId),
         api.matchStandings.listMatchEvents(matchId),
         api.matchStandings.listMatchLineups(matchId),
+        api.matchStandings.listMatchOfficials(matchId),
+        api.matchStandings.getMatchStatistics(matchId),
+        api.matchStandings.getMatchAthleteStatistics(matchId),
       ]);
+      setMatchDetail(detail || null);
       setEvents(ev || []);
       setLineups(lu || []);
+      setOfficials(off || []);
+      setTeamStats(ts || []);
+      setAthleteStats(as || []);
+      try {
+        const res = await api.matchStandings.getMatchResult(matchId);
+        if (res) {
+          setHomeScore(String(res.home_score ?? res.homeScore ?? '0'));
+          setAwayScore(String(res.away_score ?? res.awayScore ?? '0'));
+        }
+      } catch {
+        // Result not yet submitted
+      }
+      if (canVerify) {
+        try {
+          setReconciliation(await api.matchStandings.getMatchReconciliation(matchId));
+        } catch {
+          setReconciliation(null);
+        }
+      }
     } catch {
       // Ignore detail errors on empty matches
     }
-  }, [api]);
+  }, [api, canVerify]);
 
   useEffect(() => {
     void loadMatches();
@@ -431,8 +477,33 @@ export function MatchLiveConsolePage({ canVerify = false }: { canVerify?: boolea
       {error && <div className="lx-alert lx-alert-error">{error}</div>}
 
       <div className="lx-filter-bar">
-        <span style={{ fontWeight: 700, fontSize: 13 }}>Select Match:</span>
-        <select className="lx-select" style={{ maxWidth: 340 }} value={selectedMatchId} onChange={(e) => setSelectedMatchId(e.target.value)}>
+        <input
+          className="lx-input"
+          style={{ maxWidth: 230 }}
+          value={fixtureIdInput}
+          onChange={(e) => setFixtureIdInput(e.target.value)}
+          placeholder="Fixture UUID to initialize match"
+        />
+        <button
+          type="button"
+          className="lx-btn lx-btn-outline"
+          onClick={async () => {
+            if (!fixtureIdInput.trim()) return;
+            try {
+              const created = await api.matchStandings.createMatch(fixtureIdInput.trim(), `mk-${Date.now()}`);
+              setSelectedMatchId(String(created.id));
+              setFixtureIdInput('');
+              await loadMatches();
+            } catch (err) {
+              setError(err instanceof ApiClientError ? err.message : 'Create match failed');
+            }
+          }}
+        >
+          Create Match
+        </button>
+
+        <span style={{ fontWeight: 700, fontSize: 13 }}>Match:</span>
+        <select className="lx-select" style={{ maxWidth: 240 }} value={selectedMatchId} onChange={(e) => setSelectedMatchId(e.target.value)}>
           <option value="">-- Select a match --</option>
           {matches.map((m) => (
             <option key={String(m.id)} value={String(m.id)}>
@@ -445,13 +516,27 @@ export function MatchLiveConsolePage({ canVerify = false }: { canVerify?: boolea
             <button type="button" className="lx-btn lx-btn-outline" onClick={() => void api.matchStandings.startMatch(selectedMatchId).then(loadMatches)}>Start</button>
             <button type="button" className="lx-btn lx-btn-outline" onClick={() => void api.matchStandings.halftimeMatch(selectedMatchId).then(loadMatches)}>Halftime</button>
             <button type="button" className="lx-btn lx-btn-outline" onClick={() => void api.matchStandings.resumeMatch(selectedMatchId).then(loadMatches)}>Resume</button>
+            <button type="button" className="lx-btn lx-btn-outline" onClick={() => void api.matchStandings.suspendMatch(selectedMatchId, actionReason).then(loadMatches)}>Suspend</button>
             <button type="button" className="lx-btn lx-btn-gold" onClick={() => void api.matchStandings.completeMatch(selectedMatchId, `comp-${Date.now()}`).then(loadMatches)}>Complete</button>
+            <button type="button" className="lx-btn lx-btn-danger" onClick={() => void api.matchStandings.abandonMatch(selectedMatchId, actionReason).then(loadMatches)}>Abandon</button>
+            <button type="button" className="lx-btn lx-btn-outline" onClick={() => void api.matchStandings.streamMatchEvents(selectedMatchId, 0).then((s) => setEvents(s || []))}>Sync Stream</button>
             {canVerify && (
-              <button type="button" className="lx-btn lx-btn-primary" onClick={() => void api.matchStandings.verifyMatchResult(selectedMatchId, `ver-${Date.now()}`).then(loadMatches)}>Verify Result</button>
+              <>
+                <button type="button" className="lx-btn lx-btn-primary" onClick={() => void api.matchStandings.verifyMatchResult(selectedMatchId, `ver-${Date.now()}`).then(loadMatches)}>Verify</button>
+                <button type="button" className="lx-btn lx-btn-outline" onClick={() => void api.matchStandings.unverifyMatchResult(selectedMatchId).then(loadMatches)}>Unverify</button>
+                <button type="button" className="lx-btn lx-btn-outline" onClick={() => void api.matchStandings.reconcileMatchResult(selectedMatchId).then((r) => setReconciliation(r))}>Reconcile</button>
+                <button type="button" className="lx-btn lx-btn-danger" onClick={() => void api.matchStandings.voidMatch(selectedMatchId, actionReason).then(loadMatches)}>Void</button>
+              </>
             )}
           </div>
         )}
       </div>
+
+      {matchDetail && reconciliation && (
+        <div className="lx-alert lx-alert-success">
+          Reconciliation Status: <strong>{String(reconciliation.reconciliationStatus || reconciliation.status || 'CHECKED')}</strong>
+        </div>
+      )}
 
       <div className="lx-grid-2">
         <div className="lx-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -476,7 +561,7 @@ export function MatchLiveConsolePage({ canVerify = false }: { canVerify?: boolea
         </div>
 
         <div className="lx-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <h3 style={{ margin: 0 }}>Submit Match Result</h3>
+          <h3 style={{ margin: 0 }}>Submit / Update Match Result</h3>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
             <input className="lx-input" type="number" value={homeScore} onChange={(e) => setHomeScore(e.target.value)} placeholder="Home Score" />
             <input className="lx-input" type="number" value={awayScore} onChange={(e) => setAwayScore(e.target.value)} placeholder="Away Score" />
@@ -488,54 +573,194 @@ export function MatchLiveConsolePage({ canVerify = false }: { canVerify?: boolea
               <option value="NO_RESULT">NO_RESULT</option>
             </select>
           </div>
-          <button
-            type="button"
-            className="lx-btn lx-btn-primary"
-            onClick={async () => {
-              if (!selectedMatchId) return;
-              try {
-                await api.matchStandings.submitMatchResult(selectedMatchId, {
-                  homeScore: Number(homeScore),
-                  awayScore: Number(awayScore),
-                  resultType,
-                }, `res-${Date.now()}`);
-                setMessage('Match result submitted');
-              } catch (err) {
-                setError(err instanceof ApiClientError ? err.message : 'Submit failed');
-              }
-            }}
-          >
-            Submit Result
-          </button>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button
+              type="button"
+              className="lx-btn lx-btn-primary"
+              onClick={async () => {
+                if (!selectedMatchId) return;
+                try {
+                  await api.matchStandings.submitMatchResult(selectedMatchId, {
+                    homeScore: Number(homeScore),
+                    awayScore: Number(awayScore),
+                    resultType,
+                  }, `res-${Date.now()}`);
+                  setMessage('Match result submitted');
+                } catch (err) {
+                  setError(err instanceof ApiClientError ? err.message : 'Submit failed');
+                }
+              }}
+            >
+              Submit Result
+            </button>
+            <button
+              type="button"
+              className="lx-btn lx-btn-outline"
+              onClick={async () => {
+                if (!selectedMatchId) return;
+                try {
+                  await api.matchStandings.updateMatchResult(selectedMatchId, {
+                    homeScore: Number(homeScore),
+                    awayScore: Number(awayScore),
+                    resultType,
+                  }, `upd-${Date.now()}`);
+                  setMessage('Match result updated');
+                } catch (err) {
+                  setError(err instanceof ApiClientError ? err.message : 'Update failed');
+                }
+              }}
+            >
+              Update Result
+            </button>
+          </div>
+          <input className="lx-input" value={actionReason} onChange={(e) => setActionReason(e.target.value)} placeholder="Reason for suspend/abandon/void/reverse" />
         </div>
       </div>
 
-      <div className="lx-grid-2">
-        <div className="lx-card">
-          <h3 style={{ marginTop: 0 }}>Match Events ({events.length})</h3>
-          <DataTable
-            rows={events}
-            keyExtractor={(r, i) => `${r.id || i}`}
-            columns={[
-              { key: 'seq', header: '#', render: (r) => String(r.sequence_number ?? '') },
-              { key: 'type', header: 'Event', render: (r) => <strong>{String(r.event_type || '')}</strong> },
-              { key: 'period', header: 'Period', render: (r) => String(r.period_label || '') },
-              { key: 'sec', header: 'Sec', render: (r) => String(r.elapsed_seconds ?? 0) },
-            ]}
-          />
+      {selectedMatchId && (
+        <div className="lx-grid-2">
+          <div className="lx-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <h3 style={{ margin: 0 }}>Match Lineups ({lineups.length})</h3>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 70px 1fr auto', gap: 6 }}>
+              <input className="lx-input" placeholder="Team UUID" value={lineupForm.teamId} onChange={(e) => setLineupForm({ ...lineupForm, teamId: e.target.value })} />
+              <input className="lx-input" placeholder="Athlete UUID" value={lineupForm.athleteId} onChange={(e) => setLineupForm({ ...lineupForm, athleteId: e.target.value })} />
+              <input className="lx-input" type="number" value={lineupForm.jerseyNumber} onChange={(e) => setLineupForm({ ...lineupForm, jerseyNumber: e.target.value })} />
+              <select className="lx-select" value={lineupForm.lineupRole} onChange={(e) => setLineupForm({ ...lineupForm, lineupRole: e.target.value })}>
+                <option value="STARTER">STARTER</option>
+                <option value="SUBSTITUTE">SUBSTITUTE</option>
+                <option value="RESERVE">RESERVE</option>
+              </select>
+              <button
+                type="button"
+                className="lx-btn lx-btn-primary"
+                onClick={async () => {
+                  await api.matchStandings.replaceMatchLineups(selectedMatchId, {
+                    teamId: lineupForm.teamId,
+                    athletes: [{ athleteId: lineupForm.athleteId, jerseyNumber: Number(lineupForm.jerseyNumber), lineupRole: lineupForm.lineupRole, isCaptain: false }],
+                  });
+                  await loadMatchDetails(selectedMatchId);
+                }}
+              >
+                Save
+              </button>
+            </div>
+            <DataTable
+              rows={lineups}
+              keyExtractor={(r, i) => `${r.id || i}`}
+              columns={[
+                { key: 'athlete', header: 'Athlete', render: (r) => String(r.athlete_id || '').slice(0, 8) },
+                { key: 'jersey', header: 'Jersey', render: (r) => String(r.jersey_number ?? '') },
+                { key: 'role', header: 'Role', render: (r) => <StatusBadge status={String(r.lineup_role || '')} /> },
+                {
+                  key: 'toggle',
+                  header: 'Role',
+                  render: (r) => (
+                    <button
+                      type="button"
+                      className="lx-btn lx-btn-outline"
+                      onClick={() => void api.matchStandings.updateMatchLineupEntry(selectedMatchId, String(r.id), {
+                        lineupRole: r.lineup_role === 'STARTER' ? 'SUBSTITUTE' : 'STARTER',
+                      }).then(() => loadMatchDetails(selectedMatchId))}
+                    >
+                      Swap
+                    </button>
+                  ),
+                },
+              ]}
+            />
+          </div>
+
+          <div className="lx-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <h3 style={{ margin: 0 }}>Officials ({officials.length}) & Stats ({teamStats.length}/{athleteStats.length})</h3>
+            <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr auto', gap: 6 }}>
+              <input className="lx-input" placeholder="Official User UUID" value={officialForm.officialUserId} onChange={(e) => setOfficialForm({ ...officialForm, officialUserId: e.target.value })} />
+              <input className="lx-input" placeholder="Role" value={officialForm.officialRole} onChange={(e) => setOfficialForm({ ...officialForm, officialRole: e.target.value })} />
+              <button
+                type="button"
+                className="lx-btn lx-btn-primary"
+                onClick={async () => {
+                  await api.matchStandings.addMatchOfficial(selectedMatchId, officialForm);
+                  await loadMatchDetails(selectedMatchId);
+                }}
+              >
+                Assign
+              </button>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 70px auto auto', gap: 6 }}>
+              <input className="lx-input" placeholder="Team UUID" value={statForm.teamId} onChange={(e) => setStatForm({ ...statForm, teamId: e.target.value })} />
+              <input className="lx-input" placeholder="Athlete UUID" value={statForm.athleteId} onChange={(e) => setStatForm({ ...statForm, athleteId: e.target.value })} />
+              <input className="lx-input" placeholder="Stat Type" value={statForm.statType} onChange={(e) => setStatForm({ ...statForm, statType: e.target.value })} />
+              <input className="lx-input" type="number" value={statForm.statValue} onChange={(e) => setStatForm({ ...statForm, statValue: e.target.value })} />
+              <button
+                type="button"
+                className="lx-btn lx-btn-outline"
+                onClick={async () => {
+                  await api.matchStandings.replaceMatchStatistics(selectedMatchId, {
+                    teamId: statForm.teamId,
+                    stats: [{ statType: statForm.statType, statValue: Number(statForm.statValue) }],
+                  });
+                  await loadMatchDetails(selectedMatchId);
+                }}
+              >
+                Team Stat
+              </button>
+              <button
+                type="button"
+                className="lx-btn lx-btn-outline"
+                onClick={async () => {
+                  await api.matchStandings.replaceMatchAthleteStatistics(selectedMatchId, {
+                    athleteId: statForm.athleteId,
+                    teamId: statForm.teamId,
+                    stats: [{ statType: statForm.statType, statValue: Number(statForm.statValue) }],
+                  });
+                  await loadMatchDetails(selectedMatchId);
+                }}
+              >
+                Player Stat
+              </button>
+            </div>
+            <DataTable
+              rows={officials}
+              keyExtractor={(r, i) => `${r.id || i}`}
+              columns={[
+                { key: 'user', header: 'Official', render: (r) => String(r.official_user_id || '').slice(0, 8) },
+                { key: 'role', header: 'Role', render: (r) => String(r.official_role || '') },
+                {
+                  key: 'rm',
+                  header: 'Remove',
+                  render: (r) => (
+                    <button type="button" className="lx-btn lx-btn-danger" onClick={() => void api.matchStandings.removeMatchOfficial(selectedMatchId, String(r.id)).then(() => loadMatchDetails(selectedMatchId))}>
+                      Remove
+                    </button>
+                  ),
+                },
+              ]}
+            />
+          </div>
         </div>
-        <div className="lx-card">
-          <h3 style={{ marginTop: 0 }}>Submitted Lineups ({lineups.length})</h3>
-          <DataTable
-            rows={lineups}
-            keyExtractor={(r, i) => `${r.id || i}`}
-            columns={[
-              { key: 'athlete', header: 'Athlete ID', render: (r) => String(r.athlete_id || '').slice(0, 8) },
-              { key: 'jersey', header: 'Jersey', render: (r) => String(r.jersey_number ?? '') },
-              { key: 'role', header: 'Role', render: (r) => <StatusBadge status={String(r.lineup_role || '')} /> },
-            ]}
-          />
-        </div>
+      )}
+
+      <div className="lx-card">
+        <h3 style={{ marginTop: 0 }}>Match Events ({events.length})</h3>
+        <DataTable
+          rows={events}
+          keyExtractor={(r, i) => `${r.id || i}`}
+          columns={[
+            { key: 'seq', header: '#', render: (r) => String(r.sequence_number ?? '') },
+            { key: 'type', header: 'Event', render: (r) => <strong>{String(r.event_type || '')}</strong> },
+            { key: 'period', header: 'Period', render: (r) => String(r.period_label || '') },
+            { key: 'sec', header: 'Sec', render: (r) => String(r.elapsed_seconds ?? 0) },
+            {
+              key: 'rev',
+              header: 'Reverse',
+              render: (r) => !r.reversed_at ? (
+                <button type="button" className="lx-btn lx-btn-danger" onClick={() => void api.matchStandings.reverseMatchEvent(selectedMatchId, String(r.id), actionReason, `rev-${Date.now()}`).then(() => loadMatchDetails(selectedMatchId))}>
+                  Reverse
+                </button>
+              ) : <StatusBadge status="REVERSED" />,
+            },
+          ]}
+        />
       </div>
     </div>
   );

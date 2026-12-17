@@ -13,8 +13,16 @@ export interface LiveMatchEventPayload {
   idempotencyKey?: string;
 }
 
+interface PendingSubscription {
+  destination: string;
+  handler: (payload: unknown) => void;
+  activeSub?: StompSubscription;
+}
+
 export class LeaguenexStompClient {
   private client: Client | null = null;
+  private subscriptions = new Map<number, PendingSubscription>();
+  private nextSubId = 1;
 
   connect(
     getAccessToken: () => string | null,
@@ -38,6 +46,9 @@ export class LeaguenexStompClient {
         }
       },
       onConnect: () => {
+        for (const entry of this.subscriptions.values()) {
+          this.activateSubscription(entry);
+        }
         onConnect?.();
       },
       onStompError: (frame) => {
@@ -50,21 +61,35 @@ export class LeaguenexStompClient {
     this.client.activate();
   }
 
-  subscribeJson<T = Record<string, unknown>>(
-    destination: string,
-    handler: (payload: T) => void
-  ): (() => void) {
-    if (!this.client || !this.client.connected) {
-      return () => undefined;
-    }
-    const sub: StompSubscription = this.client.subscribe(destination, (msg: IMessage) => {
+  private activateSubscription(entry: PendingSubscription) {
+    if (!this.client?.connected) return;
+    entry.activeSub?.unsubscribe();
+    entry.activeSub = this.client.subscribe(entry.destination, (msg: IMessage) => {
       try {
-        handler(JSON.parse(msg.body) as T);
+        entry.handler(JSON.parse(msg.body));
       } catch {
         // Ignore non-JSON frame
       }
     });
-    return () => sub.unsubscribe();
+  }
+
+  subscribeJson<T = Record<string, unknown>>(
+    destination: string,
+    handler: (payload: T) => void
+  ): (() => void) {
+    const id = this.nextSubId++;
+    const entry: PendingSubscription = {
+      destination,
+      handler: (payload) => handler(payload as T),
+    };
+    this.subscriptions.set(id, entry);
+    if (this.client?.connected) {
+      this.activateSubscription(entry);
+    }
+    return () => {
+      entry.activeSub?.unsubscribe();
+      this.subscriptions.delete(id);
+    };
   }
 
   subscribeMatch(matchId: string, handler: (payload: Record<string, unknown>) => void) {
@@ -108,6 +133,10 @@ export class LeaguenexStompClient {
   }
 
   disconnect() {
+    for (const entry of this.subscriptions.values()) {
+      entry.activeSub?.unsubscribe();
+      entry.activeSub = undefined;
+    }
     this.client?.deactivate();
     this.client = null;
   }

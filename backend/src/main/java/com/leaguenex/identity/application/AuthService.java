@@ -102,7 +102,7 @@ public class AuthService {
         );
 
         // Public self-registration grants only the non-privileged ATHLETE onboarding role.
-        jdbcTemplate.update(
+        int assigned = jdbcTemplate.update(
                 """
                 INSERT INTO user_role_assignments (user_id, role_id)
                 SELECT ?, r.id FROM roles r WHERE r.code = 'ATHLETE'
@@ -110,6 +110,9 @@ public class AuthService {
                 """,
                 user.getId()
         );
+        if (assigned == 0) {
+            throw new IllegalStateException("Default ATHLETE role is not configured");
+        }
 
         return issueTokens(user, "signup");
     }

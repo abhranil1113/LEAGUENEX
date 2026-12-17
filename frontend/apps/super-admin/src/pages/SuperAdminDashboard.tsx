@@ -12,6 +12,9 @@ import {
 export function SuperAdminDashboard() {
   const { api } = useAuth();
   const [dashboard, setDashboard] = useState<GenericRecord>({});
+  const [topAthletes, setTopAthletes] = useState<GenericRecord[]>([]);
+  const [topTeams, setTopTeams] = useState<GenericRecord[]>([]);
+  const [disciplineSummary, setDisciplineSummary] = useState<GenericRecord>({});
   const [outboxPending, setOutboxPending] = useState(0);
   const [dlqUnresolved, setDlqUnresolved] = useState(0);
   const [userCount, setUserCount] = useState(0);
@@ -25,7 +28,7 @@ export function SuperAdminDashboard() {
   const load = useCallback(async () => {
     setError(null);
     try {
-      const [dash, users, orgs, sports, outbox, dlq] = await Promise.all([
+      const [dash, users, orgs, sports, outbox, dlq, athletesAnalytics, teamsAnalytics, discAnalytics] = await Promise.all([
         api.disciplineNotifyAnalytics.getAnalyticsDashboard({
           from: fromDate ? new Date(fromDate).toISOString() : undefined,
           to: toDate ? new Date(toDate).toISOString() : undefined,
@@ -35,6 +38,9 @@ export function SuperAdminDashboard() {
         api.orgSport.listSports(),
         api.ops.listOutboxEvents({ status: 'FAILED', page: 0, size: 1 }),
         api.ops.listDeadLetters({ resolved: false, page: 0, size: 1 }),
+        api.disciplineNotifyAnalytics.getTopAthletesAnalytics({ limit: 5 }).catch(() => []),
+        api.disciplineNotifyAnalytics.getTopTeamsAnalytics({ limit: 5 }).catch(() => []),
+        api.disciplineNotifyAnalytics.getDisciplineSummaryAnalytics().catch(() => ({})),
       ]);
       setDashboard(dash || {});
       setUserCount(users.totalElements ?? 0);
@@ -42,6 +48,9 @@ export function SuperAdminDashboard() {
       setSportCount(sports?.length ?? 0);
       setOutboxPending(outbox.totalElements ?? 0);
       setDlqUnresolved(dlq.totalElements ?? 0);
+      setTopAthletes(Array.isArray(athletesAnalytics) ? athletesAnalytics : []);
+      setTopTeams(Array.isArray(teamsAnalytics) ? teamsAnalytics : []);
+      setDisciplineSummary(discAnalytics || {});
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : 'Unable to load platform dashboard');
     }
@@ -132,6 +141,32 @@ export function SuperAdminDashboard() {
             { label: 'Unresolved DLQ', value: dlqUnresolved, color: '#64748b' },
           ]}
         />
+      </div>
+
+      <div className="lx-grid-2">
+        <div className="lx-card">
+          <h4 style={{ marginTop: 0 }}>Top Athletes & Teams Snapshot</h4>
+          <div className="lx-muted" style={{ fontSize: 13 }}>
+            Top Athletes tracked: {topAthletes.length} • Top Teams tracked: {topTeams.length}
+          </div>
+          {topAthletes.slice(0, 3).map((a, idx) => (
+            <div key={String(a.athleteId || idx)} style={{ fontSize: 12, paddingTop: 6 }}>
+              Athlete {String(a.athleteName || a.athleteId || idx + 1)} — Score: {String(a.score ?? a.totalPoints ?? 0)}
+            </div>
+          ))}
+          {topTeams.slice(0, 3).map((t, idx) => (
+            <div key={String(t.teamId || idx)} style={{ fontSize: 12, paddingTop: 6 }}>
+              Team {String(t.teamName || t.teamId || idx + 1)} — Points: {String(t.points ?? t.wins ?? 0)}
+            </div>
+          ))}
+        </div>
+        <div className="lx-card">
+          <h4 style={{ marginTop: 0 }}>Platform Discipline Summary</h4>
+          <div className="lx-muted" style={{ fontSize: 13 }}>
+            Total Cases: {String(disciplineSummary.totalCases ?? disciplineSummary.total_cases ?? 0)} • Active Suspensions:{' '}
+            {String(disciplineSummary.activeSuspensions ?? disciplineSummary.active_suspensions ?? 0)}
+          </div>
+        </div>
       </div>
     </div>
   );

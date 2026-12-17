@@ -6,8 +6,16 @@ export function CoachRosterPage() {
   const [clubs, setClubs] = useState<GenericRecord[]>([]);
   const [teams, setTeams] = useState<GenericRecord[]>([]);
   const [selectedTeamId, setSelectedTeamId] = useState('');
+  const [teamStats, setTeamStats] = useState<GenericRecord | null>(null);
+  const [teamMembers, setTeamMembers] = useState<GenericRecord[]>([]);
   const [roster, setRoster] = useState<GenericRecord[]>([]);
   const [athletes, setAthletes] = useState<GenericRecord[]>([]);
+  const [selectedAthleteId, setSelectedAthleteId] = useState('');
+  const [athleteDetail, setAthleteDetail] = useState<GenericRecord | null>(null);
+  const [athleteStats, setAthleteStats] = useState<GenericRecord[] | null>(null);
+  const [athleteMatchStats, setAthleteMatchStats] = useState<GenericRecord[]>([]);
+  const [athletePerf, setAthletePerf] = useState<GenericRecord | null>(null);
+  const [athleteSuspensions, setAthleteSuspensions] = useState<GenericRecord[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   const loadClubs = useCallback(async () => {
@@ -34,8 +42,33 @@ export function CoachRosterPage() {
 
   useEffect(() => {
     if (!selectedTeamId) return;
-    void api.clubTeam.getTeamRoster(selectedTeamId).then((r) => setRoster(r || [])).catch(() => setRoster([]));
+    void Promise.all([
+      api.clubTeam.getTeamRoster(selectedTeamId).catch(() => []),
+      api.clubTeam.getTeamStatistics(selectedTeamId).catch(() => null),
+      api.clubTeam.listTeamMembers(selectedTeamId).catch(() => []),
+    ]).then(([r, st, tm]) => {
+      setRoster(r || []);
+      setTeamStats(st);
+      setTeamMembers(Array.isArray(tm) ? tm : []);
+    });
   }, [api, selectedTeamId]);
+
+  useEffect(() => {
+    if (!selectedAthleteId) return;
+    void Promise.all([
+      api.athlete.getAthlete(selectedAthleteId),
+      api.athlete.getAthleteStatistics(selectedAthleteId).catch(() => null),
+      api.athlete.getAthleteMatchStatistics(selectedAthleteId).catch(() => []),
+      api.disciplineNotifyAnalytics.getAthletePerformanceAnalytics(selectedAthleteId).catch(() => null),
+      api.athlete.getAthleteSuspensions(selectedAthleteId).catch(() => []),
+    ]).then(([det, st, ms, perf, susp]) => {
+      setAthleteDetail(det);
+      setAthleteStats(st);
+      setAthleteMatchStats(Array.isArray(ms) ? ms : []);
+      setAthletePerf(perf);
+      setAthleteSuspensions(Array.isArray(susp) ? susp : []);
+    });
+  }, [api, selectedAthleteId]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -61,6 +94,20 @@ export function CoachRosterPage() {
         </select>
       </div>
 
+      {selectedTeamId && (
+        <div className="lx-card">
+          <h4 style={{ marginTop: 0 }}>Team Overview & Staff ({teamMembers.length})</h4>
+          <div className="lx-muted" style={{ fontSize: 12 }}>
+            Team Statistics: {teamStats ? JSON.stringify(teamStats) : 'N/A'}
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
+            {teamMembers.map((m) => (
+              <StatusBadge key={String(m.userId || m.id)} status={`${String(m.role || m.memberRole || 'STAFF')}: ${String(m.userId || '').slice(0, 8)}`} />
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="lx-grid-2">
         <div className="lx-card">
           <h3 style={{ marginTop: 0 }}>Team Roster ({roster.length})</h3>
@@ -68,7 +115,15 @@ export function CoachRosterPage() {
             rows={roster}
             keyExtractor={(r, i) => `${r.athleteId || r.id || i}`}
             columns={[
-              { key: 'ath', header: 'Athlete', render: (r) => <strong>{String(r.athleteName || r.athleteId)}</strong> },
+              {
+                key: 'ath',
+                header: 'Athlete',
+                render: (r) => (
+                  <button type="button" className="lx-btn lx-btn-outline" onClick={() => setSelectedAthleteId(String(r.athleteId || r.id))}>
+                    {String(r.athleteName || r.athleteId)}
+                  </button>
+                ),
+              },
               { key: 'jersey', header: 'Jersey', render: (r) => String(r.jerseyNumber ?? '—') },
               { key: 'status', header: 'Status', render: (r) => <StatusBadge status={String(r.status || 'APPROVED')} /> },
             ]}
@@ -81,13 +136,33 @@ export function CoachRosterPage() {
             rows={athletes}
             keyExtractor={(r) => String(r.id)}
             columns={[
-              { key: 'name', header: 'Name', render: (r) => <strong>{String(r.firstName)} {String(r.lastName)}</strong> },
+              {
+                key: 'name',
+                header: 'Name',
+                render: (r) => (
+                  <button type="button" className="lx-btn lx-btn-outline" onClick={() => setSelectedAthleteId(String(r.id))}>
+                    {String(r.firstName)} {String(r.lastName)}
+                  </button>
+                ),
+              },
               { key: 'nat', header: 'Nation', render: (r) => String(r.nationality || '—') },
               { key: 'status', header: 'Status', render: (r) => <StatusBadge status={String(r.status)} /> },
             ]}
           />
         </div>
       </div>
+
+      {selectedAthleteId && athleteDetail && (
+        <div className="lx-card">
+          <h3 style={{ marginTop: 0 }}>Athlete Scouting & Readiness: {String(athleteDetail.firstName)} {String(athleteDetail.lastName)}</h3>
+          <div className="lx-muted" style={{ fontSize: 12 }}>
+            Career Stats: {athleteStats ? JSON.stringify(athleteStats) : 'N/A'} | Performance Analytics: {athletePerf ? JSON.stringify(athletePerf) : 'N/A'}
+          </div>
+          <div className="lx-muted" style={{ fontSize: 12, marginTop: 6 }}>
+            Match Stats Entries: {athleteMatchStats.length} • Active/Past Suspensions: {athleteSuspensions.length}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

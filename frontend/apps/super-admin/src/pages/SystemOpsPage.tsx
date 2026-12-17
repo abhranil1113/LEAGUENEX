@@ -9,24 +9,34 @@ export function SystemOpsPage() {
   const [outbox, setOutbox] = useState<GenericRecord[]>([]);
   const [dlq, setDlq] = useState<GenericRecord[]>([]);
   const [processed, setProcessed] = useState<GenericRecord[]>([]);
+  const [pendingDeliveries, setPendingDeliveries] = useState<GenericRecord[]>([]);
+  const [countriesCount, setCountriesCount] = useState(0);
+  const [enumSample, setEnumSample] = useState<string[]>([]);
+  const [inspectedLog, setInspectedLog] = useState<GenericRecord | null>(null);
   const [broadcast, setBroadcast] = useState({ organizationId: '', roleCode: 'LEAGUE_ADMIN', notificationType: 'SYSTEM_ALERT', title: '', message: '' });
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const [st, au, ob, dl, pr] = await Promise.all([
+      const [st, au, ob, dl, pr, pd, countries, transferEnum] = await Promise.all([
         api.ops.listSettings(),
         api.ops.listAuditLogs({ page: 0, size: 15 }),
         api.ops.listOutboxEvents({ page: 0, size: 15 }),
         api.ops.listDeadLetters({ page: 0, size: 15 }),
         api.ops.listProcessedEvents({ page: 0, size: 15 }),
+        api.disciplineNotifyAnalytics.listPendingDeliveries({ page: 0, size: 15 }),
+        api.ops.getCountries(),
+        api.ops.getEnumValues('transfer_type'),
       ]);
       setSettings(st || []);
       setAuditLogs(au.content || []);
       setOutbox(ob.content || []);
       setDlq(dl.content || []);
       setProcessed(pr.content || []);
+      setPendingDeliveries(pd.content || []);
+      setCountriesCount(countries?.length ?? 0);
+      setEnumSample((transferEnum?.values || []).map((v) => v.code));
     } catch (error) {
       setErr(error instanceof ApiClientError ? error.message : 'Unable to load operational data');
     }
@@ -101,12 +111,27 @@ export function SystemOpsPage() {
       </div>
 
       <div className="lx-card">
-        <h3 style={{ marginTop: 0 }}>System Settings ({settings.length})</h3>
+        <h3 style={{ marginTop: 0 }}>System Settings ({settings.length}) • Reference Lookups: {countriesCount} Countries, Transfer Types ({enumSample.join(', ')})</h3>
         <DataTable
           rows={settings}
           keyExtractor={(r) => String(r.key)}
           columns={[
-            { key: 'key', header: 'Key', render: (r) => <strong>{String(r.key)}</strong> },
+            {
+              key: 'key',
+              header: 'Key',
+              render: (r) => (
+                <button
+                  type="button"
+                  className="lx-btn lx-btn-outline"
+                  onClick={async () => {
+                    const s = await api.ops.getSetting(String(r.key));
+                    setSettingForm({ key: String(s.key), value: String(s.value), description: String(s.description || '') });
+                  }}
+                >
+                  {String(r.key)}
+                </button>
+              ),
+            },
             { key: 'value', header: 'JSON Value', render: (r) => <code>{String(r.value)}</code> },
             { key: 'desc', header: 'Description', render: (r) => String(r.description || '—') },
             {
@@ -166,18 +191,35 @@ export function SystemOpsPage() {
       <div className="lx-grid-2">
         <div className="lx-card">
           <h3 style={{ marginTop: 0 }}>Immutable Audit Logs</h3>
+          {inspectedLog && (
+            <div className="lx-alert lx-alert-success">
+              Log {String(inspectedLog.id).slice(0, 8)}: {String(inspectedLog.action)} ({String(inspectedLog.resourceType)})
+            </div>
+          )}
           <DataTable
             rows={auditLogs}
             keyExtractor={(r) => String(r.id)}
             columns={[
-              { key: 'action', header: 'Action', render: (r) => <strong>{String(r.action)}</strong> },
+              {
+                key: 'action',
+                header: 'Action',
+                render: (r) => (
+                  <button
+                    type="button"
+                    className="lx-btn lx-btn-outline"
+                    onClick={() => void api.ops.getAuditLog(String(r.id)).then(setInspectedLog)}
+                  >
+                    {String(r.action)}
+                  </button>
+                ),
+              },
               { key: 'res', header: 'Resource', render: (r) => String(r.resourceType) },
               { key: 'at', header: 'Time', render: (r) => new Date(String(r.createdAt)).toLocaleString() },
             ]}
           />
         </div>
         <div className="lx-card">
-          <h3 style={{ marginTop: 0 }}>Processed Events (Kafka Idempotency)</h3>
+          <h3 style={{ marginTop: 0 }}>Processed Events ({processed.length}) & Pending Deliveries ({pendingDeliveries.length})</h3>
           <DataTable
             rows={processed}
             keyExtractor={(r) => `${r.consumerName}-${r.eventId}`}

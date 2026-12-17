@@ -103,7 +103,11 @@ export function AuthProvider({
 
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
-      if (event.key === `${storagePrefix}:user` || event.key === `${storagePrefix}:accessToken`) {
+      if (
+        event.key === null ||
+        event.key === `${storagePrefix}:user` ||
+        event.key === `${storagePrefix}:accessToken`
+      ) {
         const rawUser = localStorage.getItem(`${storagePrefix}:user`);
         try {
           setUser(rawUser ? (JSON.parse(rawUser) as UserSummary) : null);

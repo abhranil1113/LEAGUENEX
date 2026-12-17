@@ -4,9 +4,21 @@ import { ApiClientError, DataTable, GenericRecord, StatusBadge, useAuth } from '
 export function RefereeDisciplinePage() {
   const { api } = useAuth();
   const [cases, setCases] = useState<GenericRecord[]>([]);
+  const [selectedCaseId, setSelectedCaseId] = useState('');
+  const [caseDetail, setCaseDetail] = useState<GenericRecord | null>(null);
+  const [caseEditTitle, setCaseEditTitle] = useState('');
+  const [assignToUserId, setAssignToUserId] = useState('');
+  const [actions, setActions] = useState<GenericRecord[]>([]);
+  const [actionForm, setActionForm] = useState({ actionType: 'SUSPENSION', matchesCount: '1', fineAmount: '0', notes: '' });
+  const [selectedActionId, setSelectedActionId] = useState('');
+  const [suspensions, setSuspensions] = useState<GenericRecord[]>([]);
+  const [serveMatchId, setServeMatchId] = useState('');
+  const [appeals, setAppeals] = useState<GenericRecord[]>([]);
+
   const [reportForm, setReportForm] = useState({ matchId: '', reportType: 'POST_MATCH', summary: '' });
   const [caseForm, setCaseForm] = useState({ competitionId: '', subjectType: 'ATHLETE', subjectId: '', title: '', description: '' });
   const [reports, setReports] = useState<GenericRecord[]>([]);
+  const [selectedReport, setSelectedReport] = useState<GenericRecord | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
@@ -19,9 +31,31 @@ export function RefereeDisciplinePage() {
     }
   }, [api]);
 
+  const loadCaseDetails = useCallback(async (caseId: string) => {
+    if (!caseId) return;
+    const [detail, acts, apps] = await Promise.all([
+      api.disciplineNotifyAnalytics.getDisciplinaryCase(caseId),
+      api.disciplineNotifyAnalytics.listDisciplinaryActions(caseId).catch(() => []),
+      api.disciplineNotifyAnalytics.listCaseAppeals(caseId).catch(() => []),
+    ]);
+    setCaseDetail(detail);
+    setCaseEditTitle(String(detail.title || ''));
+    setActions(Array.isArray(acts) ? acts : []);
+    setAppeals(Array.isArray(apps) ? apps : []);
+  }, [api]);
+
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (selectedCaseId) void loadCaseDetails(selectedCaseId);
+  }, [selectedCaseId, loadCaseDetails]);
+
+  useEffect(() => {
+    if (!selectedActionId) return;
+    void api.disciplineNotifyAnalytics.listSuspensionsForAction(selectedActionId).then((s) => setSuspensions(s || [])).catch(() => setSuspensions([]));
+  }, [api, selectedActionId]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -115,7 +149,15 @@ export function RefereeDisciplinePage() {
             rows={reports}
             keyExtractor={(r) => String(r.id)}
             columns={[
-              { key: 'type', header: 'Type', render: (r) => <StatusBadge status={String(r.reportType)} /> },
+              {
+                key: 'type',
+                header: 'Type',
+                render: (r) => (
+                  <button type="button" className="lx-btn lx-btn-outline" onClick={async () => setSelectedReport(await api.disciplineNotifyAnalytics.getRefereeReport(String(r.id)))}>
+                    {String(r.reportType)}
+                  </button>
+                ),
+              },
               { key: 'summary', header: 'Summary', render: (r) => String(r.summary || '') },
               {
                 key: 'act',
@@ -128,6 +170,7 @@ export function RefereeDisciplinePage() {
               },
             ]}
           />
+          {selectedReport && <pre style={{ fontSize: 11, marginTop: 8 }}>{JSON.stringify(selectedReport, null, 2)}</pre>}
         </div>
       )}
 
@@ -137,7 +180,15 @@ export function RefereeDisciplinePage() {
           rows={cases}
           keyExtractor={(r) => String(r.id)}
           columns={[
-            { key: 'title', header: 'Title', render: (r) => <strong>{String(r.title || r.id)}</strong> },
+            {
+              key: 'title',
+              header: 'Title',
+              render: (r) => (
+                <button type="button" className="lx-btn lx-btn-outline" onClick={() => setSelectedCaseId(String(r.id))}>
+                  {String(r.title || r.id)}
+                </button>
+              ),
+            },
             { key: 'subj', header: 'Subject', render: (r) => `${String(r.subjectType)} (${String(r.subjectId).slice(0, 8)})` },
             { key: 'status', header: 'Status', render: (r) => <StatusBadge status={String(r.status)} /> },
             {
@@ -156,6 +207,127 @@ export function RefereeDisciplinePage() {
           ]}
         />
       </div>
+
+      {selectedCaseId && caseDetail && (
+        <div className="lx-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <h3 style={{ margin: 0 }}>Case Console: {String(caseDetail.title || selectedCaseId.slice(0, 8))}</h3>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                await api.disciplineNotifyAnalytics.updateDisciplinaryCase(selectedCaseId, { title: caseEditTitle });
+                setMsg('Case updated');
+                await load();
+                await loadCaseDetails(selectedCaseId);
+              }}
+              style={{ display: 'flex', gap: 6 }}
+            >
+              <input className="lx-input" value={caseEditTitle} onChange={(e) => setCaseEditTitle(e.target.value)} />
+              <button type="submit" className="lx-btn lx-btn-primary">Update Case</button>
+            </form>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                await api.disciplineNotifyAnalytics.assignDisciplinaryCase(selectedCaseId, assignToUserId);
+                setAssignToUserId('');
+                setMsg('Case assigned');
+                await loadCaseDetails(selectedCaseId);
+              }}
+              style={{ display: 'flex', gap: 6 }}
+            >
+              <input className="lx-input" placeholder="Assignee User UUID" value={assignToUserId} onChange={(e) => setAssignToUserId(e.target.value)} required />
+              <button type="submit" className="lx-btn lx-btn-outline">Assign</button>
+            </form>
+          </div>
+
+          <h4 style={{ margin: '4px 0 0' }}>Disciplinary Actions & Sanctions ({actions.length})</h4>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              await api.disciplineNotifyAnalytics.createDisciplinaryAction(selectedCaseId, {
+                actionType: actionForm.actionType,
+                matchesCount: Number(actionForm.matchesCount) || 1,
+                fineAmount: Number(actionForm.fineAmount) || 0,
+                notes: actionForm.notes,
+              });
+              setMsg('Action added');
+              await loadCaseDetails(selectedCaseId);
+            }}
+            style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 2fr auto', gap: 6 }}
+          >
+            <select className="lx-select" value={actionForm.actionType} onChange={(e) => setActionForm({ ...actionForm, actionType: e.target.value })}>
+              <option value="SUSPENSION">SUSPENSION</option>
+              <option value="FINE">FINE</option>
+              <option value="WARNING">WARNING</option>
+            </select>
+            <input type="number" className="lx-input" placeholder="Matches" value={actionForm.matchesCount} onChange={(e) => setActionForm({ ...actionForm, matchesCount: e.target.value })} />
+            <input type="number" className="lx-input" placeholder="Fine" value={actionForm.fineAmount} onChange={(e) => setActionForm({ ...actionForm, fineAmount: e.target.value })} />
+            <input className="lx-input" placeholder="Notes" value={actionForm.notes} onChange={(e) => setActionForm({ ...actionForm, notes: e.target.value })} />
+            <button type="submit" className="lx-btn lx-btn-primary">Add Action</button>
+          </form>
+
+          <DataTable
+            rows={actions}
+            keyExtractor={(r) => String(r.id)}
+            columns={[
+              { key: 'type', header: 'Type', render: (r) => String(r.actionType || '') },
+              { key: 'notes', header: 'Notes', render: (r) => String(r.notes || '') },
+              {
+                key: 'act',
+                header: 'Actions',
+                render: (r) => (
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <button type="button" className="lx-btn lx-btn-outline" onClick={() => setSelectedActionId(String(r.id))}>Suspensions</button>
+                    <button type="button" className="lx-btn lx-btn-outline" onClick={() => void api.disciplineNotifyAnalytics.updateDisciplinaryAction(String(r.id), { notes: 'Confirmed by referee panel' }).then(() => loadCaseDetails(selectedCaseId))}>Confirm</button>
+                    <button type="button" className="lx-btn lx-btn-danger" onClick={() => void api.disciplineNotifyAnalytics.deleteDisciplinaryAction(String(r.id)).then(() => loadCaseDetails(selectedCaseId))}>Delete</button>
+                  </div>
+                ),
+              },
+            ]}
+          />
+
+          {selectedActionId && (
+            <div style={{ background: '#f8fafc', padding: 10, borderRadius: 8 }}>
+              <strong>Suspensions for Action {selectedActionId.slice(0, 8)} ({suspensions.length})</strong>
+              <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+                <input className="lx-input" style={{ maxWidth: 260 }} placeholder="Match UUID served" value={serveMatchId} onChange={(e) => setServeMatchId(e.target.value)} />
+                <button
+                  type="button"
+                  className="lx-btn lx-btn-gold"
+                  onClick={async () => {
+                    if (!serveMatchId) return;
+                    await api.disciplineNotifyAnalytics.serveSuspension(selectedActionId, { matchId: serveMatchId, notes: 'Served in match' });
+                    setServeMatchId('');
+                    setMsg('Suspension match served');
+                  }}
+                >
+                  Serve Suspension
+                </button>
+              </div>
+            </div>
+          )}
+
+          <h4 style={{ margin: '4px 0 0' }}>Appeals ({appeals.length})</h4>
+          <DataTable
+            rows={appeals}
+            keyExtractor={(r) => String(r.id)}
+            columns={[
+              { key: 'reason', header: 'Reason', render: (r) => String(r.reason || '') },
+              { key: 'status', header: 'Status', render: (r) => <StatusBadge status={String(r.status || 'PENDING')} /> },
+              {
+                key: 'act',
+                header: 'Decide',
+                render: (r) => (
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <button type="button" className="lx-btn lx-btn-gold" onClick={() => void api.disciplineNotifyAnalytics.decideAppeal(String(r.id), { decision: 'UPHELD', decisionNotes: 'Sanction upheld' }).then(() => loadCaseDetails(selectedCaseId))}>Uphold</button>
+                    <button type="button" className="lx-btn lx-btn-danger" onClick={() => void api.disciplineNotifyAnalytics.decideAppeal(String(r.id), { decision: 'OVERTURNED', decisionNotes: 'Appeal granted' }).then(() => loadCaseDetails(selectedCaseId))}>Overturn</button>
+                  </div>
+                ),
+              },
+            ]}
+          />
+        </div>
+      )}
     </div>
   );
 }

@@ -9,6 +9,7 @@ import {
   createHttpClient,
   createLeaguenexApi,
   DataTable,
+  LeaguenexStompClient,
   LoginPage,
   NavGroup,
   PortalLayout,
@@ -192,5 +193,45 @@ describe('LEAGUENEX Shared Frontend Architecture', () => {
     expect(seenAuth['/api/v1/auth/register']).toBeUndefined();
     expect(seenAuth['/api/v1/lookups/countries']).toBeUndefined();
     expect(String(seenAuth['/api/v1/auth/me'])).toMatch(/^Bearer /);
+  });
+
+  it('queues STOMP subscriptions cleanly before connection and cleans up on unsubscribe', () => {
+    const stomp = new LeaguenexStompClient();
+    const unsub = stomp.subscribeMatch('11111111-1111-1111-1111-111111111111', vi.fn());
+    expect(typeof unsub).toBe('function');
+    unsub();
+    stomp.disconnect();
+  });
+
+  it('invokes newly integrated domain workflow endpoints with expected HTTP methods and paths', async () => {
+    const store = createBrowserTokenStore('test_workflow_prefix');
+    const http = createHttpClient(store, vi.fn(), 'http://localhost:8080');
+    const calls: Array<{ method: string; url: string }> = [];
+    http.defaults.adapter = async (config) => {
+      calls.push({ method: (config.method || 'GET').toUpperCase(), url: config.url || '' });
+      return { data: { success: true, data: {} }, status: 200, statusText: 'OK', headers: {}, config };
+    };
+    const api = createLeaguenexApi(http);
+
+    await api.identity.replaceRolePermissions('COACH', ['MATCH_READ']);
+    await api.league.createTransferWindow('lg-1', {
+      name: 'Summer',
+      windowType: 'PRIMARY',
+      opensAt: '2026-06-01T00:00:00Z',
+      closesAt: '2026-08-31T23:59:59Z',
+    });
+    await api.compVenueFixture.checkFixtureConflicts({ competitionId: 'comp-1' });
+    await api.matchStandings.reconcileMatchResult('m-1');
+    await api.disciplineNotifyAnalytics.decideAppeal('ap-1', { decision: 'UPHELD' });
+    await api.regContractTransfer.bulkApproveRegistrations(['r-1', 'r-2']);
+
+    expect(calls).toEqual([
+      { method: 'PUT', url: '/api/v1/roles/COACH/permissions' },
+      { method: 'POST', url: '/api/v1/leagues/lg-1/transfer-windows' },
+      { method: 'POST', url: '/api/v1/fixtures/check-conflicts' },
+      { method: 'POST', url: '/api/v1/matches/m-1/result/reconcile' },
+      { method: 'PATCH', url: '/api/v1/discipline/appeals/ap-1/decision' },
+      { method: 'POST', url: '/api/v1/registrations/bulk-approve' },
+    ]);
   });
 });

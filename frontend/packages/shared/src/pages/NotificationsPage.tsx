@@ -4,12 +4,15 @@ import { DataTable, StatusBadge } from '../ui/components';
 import type { GenericRecord } from '../types/common';
 
 export function NotificationsPage() {
-  const { api, refreshUnreadCount } = useAuth();
+  const { api, refreshUnreadCount, hasPermission } = useAuth();
   const [rows, setRows] = useState<GenericRecord[]>([]);
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [selectedDetail, setSelectedDetail] = useState<GenericRecord | null>(null);
+  const [deliveryDetail, setDeliveryDetail] = useState<GenericRecord[] | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -73,7 +76,35 @@ export function NotificationsPage() {
             key: 'actions',
             header: 'Actions',
             render: (r) => (
-              <div style={{ display: 'flex', gap: 6 }}>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="lx-btn lx-btn-outline"
+                  onClick={async () => {
+                    const detail = await api.disciplineNotifyAnalytics.getNotification(String(r.id));
+                    setSelectedDetail(detail);
+                    setDeliveryDetail(null);
+                    if (hasPermission('IDENTITY_MANAGE')) {
+                      const delivery = await api.disciplineNotifyAnalytics.getNotificationDelivery(String(r.id)).catch(() => null);
+                      setDeliveryDetail(delivery);
+                    }
+                  }}
+                >
+                  Inspect
+                </button>
+                {hasPermission('IDENTITY_MANAGE') && (
+                  <button
+                    type="button"
+                    className="lx-btn lx-btn-outline"
+                    onClick={async () => {
+                      await api.disciplineNotifyAnalytics.resendNotification(String(r.id));
+                      setFeedback(`Resent notification ${String(r.id)}`);
+                      await load();
+                    }}
+                  >
+                    Resend
+                  </button>
+                )}
                 {!r.readAt && (
                   <button
                     type="button"
@@ -103,6 +134,19 @@ export function NotificationsPage() {
           },
         ]}
       />
+      {feedback && <div className="lx-alert lx-alert-success" style={{ marginTop: 12 }}>{feedback}</div>}
+      {selectedDetail && (
+        <div className="lx-card" style={{ marginTop: 14, background: '#f8fafc' }}>
+          <h4 style={{ marginTop: 0 }}>Notification Detail</h4>
+          <pre style={{ fontSize: 12, whiteSpace: 'pre-wrap' }}>{JSON.stringify(selectedDetail, null, 2)}</pre>
+          {deliveryDetail && (
+            <>
+              <h5>Delivery Status</h5>
+              <pre style={{ fontSize: 12, whiteSpace: 'pre-wrap' }}>{JSON.stringify(deliveryDetail, null, 2)}</pre>
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }

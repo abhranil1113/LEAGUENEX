@@ -165,6 +165,7 @@ class AuthSecurityRegressionTest {
             u.setId(newUserId);
             return u;
         });
+        when(jdbcTemplate.update(org.mockito.ArgumentMatchers.contains("'ATHLETE'"), eq(newUserId))).thenReturn(1);
         when(jdbcTemplate.queryForList(org.mockito.ArgumentMatchers.contains("r.code"), eq(String.class), eq(newUserId)))
                 .thenReturn(List.of("ATHLETE"));
         when(jdbcTemplate.queryForList(org.mockito.ArgumentMatchers.contains("p.code"), eq(String.class), eq(newUserId)))

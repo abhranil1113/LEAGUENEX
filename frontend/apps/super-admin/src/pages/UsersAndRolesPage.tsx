@@ -21,6 +21,10 @@ export function UsersAndRolesPage() {
   const [loading, setLoading] = useState(false);
 
   const [roleModalUser, setRoleModalUser] = useState<GenericRecord | null>(null);
+  const [userDetail, setUserDetail] = useState<GenericRecord | null>(null);
+  const [selectedRoleCode, setSelectedRoleCode] = useState('LEAGUE_ADMIN');
+  const [rolePerms, setRolePerms] = useState<GenericRecord[]>([]);
+  const [replacePermInput, setReplacePermInput] = useState('');
   const [userAssignments, setUserAssignments] = useState<GenericRecord[]>([]);
   const [assignForm, setAssignForm] = useState({ roleCode: 'LEAGUE_ADMIN', organizationId: '' });
   const [msg, setMsg] = useState<string | null>(null);
@@ -59,10 +63,25 @@ export function UsersAndRolesPage() {
   const openAssignments = async (u: GenericRecord) => {
     setRoleModalUser(u);
     try {
-      const list = await api.identity.listUserRoleAssignments(String(u.id));
+      const [detail, list] = await Promise.all([
+        api.identity.getUser(String(u.id)),
+        api.identity.listUserRoleAssignments(String(u.id)),
+      ]);
+      setUserDetail(detail);
       setUserAssignments(list || []);
     } catch {
       setUserAssignments([]);
+    }
+  };
+
+  const loadRolePermissions = async (roleCode: string) => {
+    setSelectedRoleCode(roleCode);
+    try {
+      const rp = await api.identity.getRolePermissions(roleCode);
+      setRolePerms(rp || []);
+      setReplacePermInput((rp || []).map((p) => String(p.code)).join(','));
+    } catch {
+      setRolePerms([]);
     }
   };
 
@@ -103,7 +122,14 @@ export function UsersAndRolesPage() {
               render: (r) => (
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                   <button type="button" className="lx-btn lx-btn-outline" onClick={() => void openAssignments(r)}>
-                    Roles
+                    Details & Roles
+                  </button>
+                  <button
+                    type="button"
+                    className="lx-btn lx-btn-outline"
+                    onClick={() => void api.identity.updateUserStatus(String(r.id), 'SUSPENDED').then(load)}
+                  >
+                    Suspend
                   </button>
                   {r.status !== 'ACTIVE' ? (
                     <button
@@ -122,6 +148,13 @@ export function UsersAndRolesPage() {
                       Deactivate
                     </button>
                   )}
+                  <button
+                    type="button"
+                    className="lx-btn lx-btn-danger"
+                    onClick={() => void api.identity.softDeleteUser(String(r.id)).then(load)}
+                  >
+                    Delete
+                  </button>
                 </div>
               ),
             },
@@ -136,11 +169,43 @@ export function UsersAndRolesPage() {
             rows={roles}
             keyExtractor={(r) => String(r.id || r.code)}
             columns={[
-              { key: 'code', header: 'Code', render: (r) => <strong>{String(r.code)}</strong> },
+              {
+                key: 'code',
+                header: 'Code',
+                render: (r) => (
+                  <button type="button" className="lx-btn lx-btn-outline" onClick={() => void loadRolePermissions(String(r.code))}>
+                    {String(r.code)}
+                  </button>
+                ),
+              },
               { key: 'name', header: 'Name', render: (r) => String(r.name) },
               { key: 'sys', header: 'System', render: (r) => <StatusBadge status={r.is_system ? 'SYSTEM' : 'CUSTOM'} /> },
             ]}
           />
+          {rolePerms.length > 0 && (
+            <div style={{ marginTop: 12 }}>
+              <strong>Permissions for {selectedRoleCode} ({rolePerms.length}):</strong>
+              <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+                <input className="lx-input" value={replacePermInput} onChange={(e) => setReplacePermInput(e.target.value)} placeholder="Comma-separated permission codes" />
+                <button
+                  type="button"
+                  className="lx-btn lx-btn-outline"
+                  onClick={async () => {
+                    setErr(null);
+                    try {
+                      await api.identity.replaceRolePermissions(selectedRoleCode, replacePermInput.split(',').map((s) => s.trim()).filter(Boolean));
+                      setMsg('Role permissions updated');
+                      await loadRolePermissions(selectedRoleCode);
+                    } catch (error) {
+                      setErr(error instanceof ApiClientError ? error.message : 'Cannot modify system role permissions');
+                    }
+                  }}
+                >
+                  Replace
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="lx-card">
@@ -159,6 +224,11 @@ export function UsersAndRolesPage() {
 
       <Modal open={Boolean(roleModalUser)} title={`Role Assignments: ${String(roleModalUser?.email || '')}`} onClose={() => setRoleModalUser(null)}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {userDetail && (
+            <div className="lx-muted" style={{ fontSize: 12 }}>
+              User ID: {String(userDetail.id)} • Status: {String(userDetail.status)}
+            </div>
+          )}
           <form
             onSubmit={async (e) => {
               e.preventDefault();
@@ -203,17 +273,31 @@ export function UsersAndRolesPage() {
                 key: 'act',
                 header: 'Action',
                 render: (a) => (
-                  <button
-                    type="button"
-                    className="lx-btn lx-btn-danger"
-                    onClick={async () => {
-                      if (!roleModalUser) return;
-                      await api.identity.removeUserRoleAssignment(String(roleModalUser.id), String(a.id));
-                      setUserAssignments((prev) => prev.filter((item) => item.id !== a.id));
-                    }}
-                  >
-                    Remove
-                  </button>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <button
+                      type="button"
+                      className="lx-btn lx-btn-outline"
+                      onClick={async () => {
+                        if (!roleModalUser) return;
+                        await api.identity.expireUserRoleAssignment(String(roleModalUser.id), String(a.id));
+                        const updated = await api.identity.listUserRoleAssignments(String(roleModalUser.id));
+                        setUserAssignments(updated || []);
+                      }}
+                    >
+                      Expire
+                    </button>
+                    <button
+                      type="button"
+                      className="lx-btn lx-btn-danger"
+                      onClick={async () => {
+                        if (!roleModalUser) return;
+                        await api.identity.removeUserRoleAssignment(String(roleModalUser.id), String(a.id));
+                        setUserAssignments((prev) => prev.filter((item) => item.id !== a.id));
+                      }}
+                    >
+                      Remove
+                    </button>
+                  </div>
                 ),
               },
             ]}
