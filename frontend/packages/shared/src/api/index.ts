@@ -10,6 +10,7 @@ import { createCompetitionVenueFixtureApi } from './modules/competitionVenueFixt
 import { createMatchStandingsApi } from './modules/matchStandings.api';
 import { createDisciplineNotificationAnalyticsApi } from './modules/disciplineNotificationAnalytics.api';
 import { createOperationsApi } from './modules/operations.api';
+import { createExpansionApi } from './modules/expansion.api';
 
 export function createLeaguenexApi(http: AxiosInstance) {
   return {
@@ -24,6 +25,7 @@ export function createLeaguenexApi(http: AxiosInstance) {
     matchStandings: createMatchStandingsApi(http),
     disciplineNotifyAnalytics: createDisciplineNotificationAnalyticsApi(http),
     ops: createOperationsApi(http),
+    expansions: createExpansionApi(http),
   };
 }
 

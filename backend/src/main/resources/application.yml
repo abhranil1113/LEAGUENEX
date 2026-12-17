@@ -123,6 +123,10 @@ leaguenex:
       timeout-ms: ${KAFKA_HEALTH_TIMEOUT_MS:2000}
   frontend:
     url: ${FRONTEND_URL:http://localhost:5173}
+  payment:
+    razorpay:
+      key: ${RAZORPAY_KEY:}
+      secret: ${RAZORPAY_SECRET:}
   mail:
     enabled: ${MAIL_ENABLED:false}
     from: ${MAIL_FROM:noreply@leaguenex.local}
