@@ -6,10 +6,13 @@ import com.leaguenex.infrastructure.redis.config.RedisProperties;
 import com.leaguenex.infrastructure.redis.connection.RedisAvailabilityService;
 import com.leaguenex.infrastructure.redis.metrics.RedisMetrics;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.Supplier;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.data.redis.core.Cursor;
+import org.springframework.data.redis.core.ScanOptions;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
@@ -96,16 +99,19 @@ public class RedisCacheService {
             }
         }
 
-        // Another instance holds the refresh lock; wait briefly then re-check Redis before falling back to DB.
-        try {
-            Thread.sleep(Math.max(10L, properties.getCache().getLockWaitMs()));
-        } catch (InterruptedException ie) {
-            Thread.currentThread().interrupt();
-        }
-        Optional<Optional<T>> retried = readFromRedis(template, key, type);
-        if (retried.isPresent()) {
-            metrics.recordHit();
-            return retried.get();
+        // Another instance holds the refresh lock; bounded retry loop before falling back to DB.
+        for (int attempt = 0; attempt < 3; attempt++) {
+            try {
+                Thread.sleep(Math.max(10L, properties.getCache().getLockWaitMs()));
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+            Optional<Optional<T>> retried = readFromRedis(template, key, type);
+            if (retried.isPresent()) {
+                metrics.recordHit();
+                return retried.get();
+            }
         }
         return dbLoader.get();
     }
@@ -133,10 +139,18 @@ public class RedisCacheService {
         if (template == null) {
             return;
         }
-        try {
-            Set<String> keys = template.keys(properties.getKeyPrefix() + "cache:" + namespace + ":*");
-            if (keys != null && !keys.isEmpty()) {
-                template.delete(keys);
+        try (Cursor<String> cursor = template.scan(
+                ScanOptions.scanOptions().match(properties.getKeyPrefix() + "cache:" + namespace + ":*").count(200).build())) {
+            List<String> batch = new ArrayList<>();
+            while (cursor.hasNext()) {
+                batch.add(cursor.next());
+                if (batch.size() >= 200) {
+                    template.delete(batch);
+                    batch.clear();
+                }
+            }
+            if (!batch.isEmpty()) {
+                template.delete(batch);
             }
         } catch (Exception ex) {
             metrics.recordCacheError();

@@ -1,29 +1,30 @@
 package com.leaguenex.common.outbox;
 
+import com.leaguenex.infrastructure.kafka.topic.KafkaTopicRegistry;
 import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Transactional outbox publisher using PostgreSQL FOR UPDATE SKIP LOCKED
- * for safe concurrent worker execution, exponential backoff retries, and DLQ recording.
+ * Transactional outbox publisher: claims batches in a short transaction, publishes to Kafka
+ * outside DB locks using KafkaTopicRegistry, and updates status in a separate short transaction.
  */
 @Component
-@ConditionalOnProperty(name = "leaguenex.outbox.enabled", havingValue = "true", matchIfMissing = true)
+@ConditionalOnProperty(name = "leaguenex.kafka.enabled", havingValue = "true")
 public class OutboxPublisherWorker {
 
     private static final Logger log = LoggerFactory.getLogger(OutboxPublisherWorker.class);
@@ -31,35 +32,49 @@ public class OutboxPublisherWorker {
     private static final int MAX_ATTEMPTS = 5;
 
     private final JdbcTemplate jdbcTemplate;
-    private final KafkaTemplate<String, String> kafkaTemplate;
-    private final String topicPrefix;
+    private final ObjectProvider<KafkaTemplate<String, String>> kafkaTemplateProvider;
+    private final TransactionTemplate transactionTemplate;
 
     public OutboxPublisherWorker(
             JdbcTemplate jdbcTemplate,
-            KafkaTemplate<String, String> kafkaTemplate,
-            @Value("${leaguenex.outbox.topic-prefix:leaguenex.events.}") String topicPrefix
+            ObjectProvider<KafkaTemplate<String, String>> kafkaTemplateProvider,
+            PlatformTransactionManager transactionManager
     ) {
         this.jdbcTemplate = jdbcTemplate;
-        this.kafkaTemplate = kafkaTemplate;
-        this.topicPrefix = topicPrefix;
+        this.kafkaTemplateProvider = kafkaTemplateProvider;
+        this.transactionTemplate = new TransactionTemplate(transactionManager);
     }
 
-    @Scheduled(fixedDelayString = "${leaguenex.outbox.poll-interval-ms:5000}")
-    @Transactional
+    @Scheduled(fixedDelayString = "${leaguenex.kafka.outbox.poll-interval-ms:5000}")
     public int publishPendingBatch() {
-        List<Map<String, Object>> events = jdbcTemplate.queryForList(
-                """
-                SELECT id, aggregate_type, aggregate_id, event_type, event_version, payload::text AS payload, attempts
-                FROM outbox_events
-                WHERE status IN ('PENDING', 'FAILED')
-                  AND next_attempt_at <= now()
-                  AND attempts < ?
-                ORDER BY occurred_at ASC
-                LIMIT ?
-                FOR UPDATE SKIP LOCKED
-                """,
-                MAX_ATTEMPTS, BATCH_SIZE
-        );
+        KafkaTemplate<String, String> kafkaTemplate = kafkaTemplateProvider.getIfAvailable();
+        if (kafkaTemplate == null) {
+            return 0;
+        }
+
+        List<Map<String, Object>> events = transactionTemplate.execute(status -> {
+            List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                    """
+                    SELECT id, aggregate_type, aggregate_id, event_type, event_version, payload::text AS payload, attempts
+                    FROM outbox_events
+                    WHERE status IN ('PENDING', 'FAILED')
+                      AND next_attempt_at <= now()
+                      AND attempts < ?
+                    ORDER BY occurred_at ASC
+                    LIMIT ?
+                    FOR UPDATE SKIP LOCKED
+                    """,
+                    MAX_ATTEMPTS, BATCH_SIZE
+            );
+            for (Map<String, Object> row : rows) {
+                jdbcTemplate.update("UPDATE outbox_events SET status = 'PROCESSING' WHERE id = ?", row.get("id"));
+            }
+            return rows;
+        });
+
+        if (events == null || events.isEmpty()) {
+            return 0;
+        }
 
         int published = 0;
         for (Map<String, Object> row : events) {
@@ -71,9 +86,7 @@ public class OutboxPublisherWorker {
             String payload = (String) row.get("payload");
             int attempts = ((Number) row.get("attempts")).intValue();
 
-            jdbcTemplate.update("UPDATE outbox_events SET status = 'PROCESSING' WHERE id = ?", eventId);
-
-            String topic = topicPrefix + aggregateType.toLowerCase(Locale.ROOT);
+            String topic = KafkaTopicRegistry.resolveTopic(aggregateType);
             try {
                 ProducerRecord<String, String> record = new ProducerRecord<>(topic, aggregateId.toString(), payload);
                 record.headers().add("event_id", eventId.toString().getBytes(StandardCharsets.UTF_8));
@@ -81,41 +94,21 @@ public class OutboxPublisherWorker {
                 record.headers().add("event_version", String.valueOf(eventVersion).getBytes(StandardCharsets.UTF_8));
                 kafkaTemplate.send(record).get();
 
-                jdbcTemplate.update(
+                transactionTemplate.executeWithoutResult(status -> jdbcTemplate.update(
                         "UPDATE outbox_events SET status = 'PUBLISHED', published_at = now(), last_error = NULL WHERE id = ?",
                         eventId
-                );
+                ));
                 published++;
             } catch (Exception ex) {
                 int nextAttempts = attempts + 1;
-                long backoffSeconds = Math.min(3600L, 5L * (1L << Math.min(nextAttempts, 10)));
-                Instant nextAttempt = Instant.now().plusSeconds(backoffSeconds);
-                String errorMsg = ex.getMessage() != null ? ex.getMessage() : ex.getClass().getSimpleName();
-
-                jdbcTemplate.update(
-                        """
-                        UPDATE outbox_events
-                        SET status = 'FAILED',
-                            attempts = ?,
-                            next_attempt_at = ?,
-                            last_error = ?
-                        WHERE id = ?
-                        """,
-                        nextAttempts, Timestamp.from(nextAttempt), errorMsg, eventId
-                );
-
-                if (nextAttempts >= MAX_ATTEMPTS) {
-                    jdbcTemplate.update(
-                            """
-                            INSERT INTO dead_letter_events (
-                                original_event_id, topic, message_key, payload, consumer_name, failure_reason, failure_count
-                            )
-                            VALUES (?, ?, ?, ?::jsonb, 'outbox-publisher', ?, ?)
-                            """,
-                            eventId, topic, aggregateId.toString(), payload, errorMsg, nextAttempts
-                    );
-                }
-                log.warn("Outbox publish failed for eventId={} attempt={}: {}", eventId, nextAttempts, errorMsg);
+                long backoffSeconds = Math.min(300L, (long) Math.pow(2, nextAttempts));
+                Timestamp nextAttemptAt = Timestamp.from(Instant.now().plusSeconds(backoffSeconds));
+                String nextStatus = nextAttempts >= MAX_ATTEMPTS ? "DEAD_LETTER" : "FAILED";
+                log.warn("Outbox publish failed eventId={} topic={} attempt={}: {}", eventId, topic, nextAttempts, ex.getMessage());
+                transactionTemplate.executeWithoutResult(status -> jdbcTemplate.update(
+                        "UPDATE outbox_events SET status = ?, attempts = ?, next_attempt_at = ?, last_error = ? WHERE id = ?",
+                        nextStatus, nextAttempts, nextAttemptAt, ex.getMessage(), eventId
+                ));
             }
         }
         return published;

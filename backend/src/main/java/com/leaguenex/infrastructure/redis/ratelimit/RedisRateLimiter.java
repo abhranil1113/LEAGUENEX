@@ -77,6 +77,9 @@ public class RedisRateLimiter {
         }
 
         long nowSec = System.currentTimeMillis() / 1000L;
+        if (localFallback.size() > 10_000) {
+            localFallback.entrySet().removeIf(e -> e.getValue().expiresAtSec <= nowSec);
+        }
         LocalWindow window = localFallback.compute(key, (k, existing) -> {
             if (existing == null || existing.expiresAtSec <= nowSec) {
                 return new LocalWindow(nowSec + windowSeconds);
