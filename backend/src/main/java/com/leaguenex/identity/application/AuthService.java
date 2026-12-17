@@ -25,6 +25,7 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -40,6 +41,7 @@ public class AuthService {
     private final JwtService jwtService;
     private final JdbcTemplate jdbcTemplate;
     private final PasswordResetTokenDelivery passwordResetTokenDelivery;
+    private final LoginAttemptRecorder loginAttemptRecorder;
     private final long refreshTokenExpirationMs;
     private final SecureRandom secureRandom = new SecureRandom();
 
@@ -52,12 +54,28 @@ public class AuthService {
             PasswordResetTokenDelivery passwordResetTokenDelivery,
             @Value("${leaguenex.security.jwt.refresh-token-expiration-ms:604800000}") long refreshTokenExpirationMs
     ) {
+        this(userRepository, refreshTokenRepository, passwordEncoder, jwtService, jdbcTemplate,
+                passwordResetTokenDelivery, new LoginAttemptRecorder(jdbcTemplate), refreshTokenExpirationMs);
+    }
+
+    @Autowired
+    public AuthService(
+            UserRepository userRepository,
+            RefreshTokenRepository refreshTokenRepository,
+            PasswordEncoder passwordEncoder,
+            JwtService jwtService,
+            JdbcTemplate jdbcTemplate,
+            PasswordResetTokenDelivery passwordResetTokenDelivery,
+            LoginAttemptRecorder loginAttemptRecorder,
+            @Value("${leaguenex.security.jwt.refresh-token-expiration-ms:604800000}") long refreshTokenExpirationMs
+    ) {
         this.userRepository = userRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.jdbcTemplate = jdbcTemplate;
         this.passwordResetTokenDelivery = passwordResetTokenDelivery;
+        this.loginAttemptRecorder = loginAttemptRecorder;
         this.refreshTokenExpirationMs = refreshTokenExpirationMs;
     }
 
@@ -80,6 +98,16 @@ public class AuthService {
 
         jdbcTemplate.update(
                 "INSERT INTO user_preferences (user_id) VALUES (?) ON CONFLICT (user_id) DO NOTHING",
+                user.getId()
+        );
+
+        // Public self-registration grants only the non-privileged ATHLETE onboarding role.
+        jdbcTemplate.update(
+                """
+                INSERT INTO user_role_assignments (user_id, role_id)
+                SELECT ?, r.id FROM roles r WHERE r.code = 'ATHLETE'
+                ON CONFLICT DO NOTHING
+                """,
                 user.getId()
         );
 
@@ -331,11 +359,17 @@ public class AuthService {
                 SELECT COUNT(*)
                 FROM login_attempts
                 WHERE success = false
-                  AND attempted_at > now() - interval '15 minutes'
+                  AND attempted_at > GREATEST(
+                      now() - interval '15 minutes',
+                      COALESCE(
+                          (SELECT MAX(attempted_at) FROM login_attempts WHERE lower(email) = lower(?) AND success = true),
+                          to_timestamp(0)
+                      )
+                  )
                   AND (lower(email) = lower(?) OR (?::text IS NOT NULL AND ip_address::text = ?))
                 """,
                 Integer.class,
-                email, ipAddress, ipAddress
+                email, email, ipAddress, ipAddress
         );
         if (recentFailures != null && recentFailures >= 10) {
             throw new BusinessRuleException("Too many failed login attempts. Please try again later.");
@@ -358,10 +392,7 @@ public class AuthService {
     }
 
     private void recordLoginAttempt(String email, UUID userId, String ip, String userAgent, boolean success, String failureReason) {
-        jdbcTemplate.update(
-                "INSERT INTO login_attempts (email, user_id, ip_address, user_agent, success, failure_reason) VALUES (?, ?, ?::inet, ?, ?, ?)",
-                email, userId, ip, userAgent, success, failureReason
-        );
+        loginAttemptRecorder.record(email, userId, ip, userAgent, success, failureReason);
     }
 
     private UserSummary toSummary(User user, List<String> roles) {

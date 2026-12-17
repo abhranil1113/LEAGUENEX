@@ -51,10 +51,10 @@ export function SuperAdminDashboard() {
     void load();
   }, [load]);
 
-  const activeLeagues = Number(dashboard.activeLeagues ?? dashboard.totalLeagues ?? 0);
-  const totalMatches = Number(dashboard.totalMatches ?? 0);
-  const completedMatches = Number(dashboard.completedMatches ?? 0);
-  const pendingTransfers = Number(dashboard.pendingTransfers ?? 0);
+  const activeLeagues = Number(dashboard.active_leagues ?? dashboard.activeLeagues ?? 0);
+  const activeCompetitions = Number(dashboard.active_competitions ?? 0);
+  const totalMatches = Number(dashboard.total_matches ?? dashboard.totalMatches ?? 0);
+  const pendingTransfers = Number(dashboard.pending_transfers ?? dashboard.pendingTransfers ?? 0);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
@@ -106,7 +106,7 @@ export function SuperAdminDashboard() {
           <div style={{ background: '#f8fafc', padding: 14, borderRadius: 10 }}>
             <strong>Event Pipeline Health</strong>
             <div className="lx-muted" style={{ marginTop: 6 }}>
-              Completed Matches: {completedMatches} / {totalMatches} • Failed Outbox: {outboxPending} • Unresolved DLQ: {dlqUnresolved}
+              Active Competitions: {activeCompetitions} • Total Matches: {totalMatches} • Failed Outbox: {outboxPending} • Unresolved DLQ: {dlqUnresolved}
             </div>
           </div>
         </div>
@@ -126,7 +126,7 @@ export function SuperAdminDashboard() {
         <DonutDistributionChart
           title="Pipeline Status Breakdown"
           segments={[
-            { label: 'Completed Matches', value: completedMatches, color: '#16a34a' },
+            { label: 'Active Competitions', value: activeCompetitions, color: '#16a34a' },
             { label: 'Pending Transfers', value: pendingTransfers, color: '#f59e0b' },
             { label: 'Failed Outbox', value: outboxPending, color: '#ef4444' },
             { label: 'Unresolved DLQ', value: dlqUnresolved, color: '#64748b' },

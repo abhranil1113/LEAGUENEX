@@ -10,8 +10,10 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -24,12 +26,44 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
+    private static final Set<String> PUBLIC_EXACT_PATHS = Set.of(
+            "/api/v1/auth/register",
+            "/api/v1/auth/login",
+            "/api/v1/auth/refresh",
+            "/api/v1/auth/logout",
+            "/api/v1/auth/forgot-password",
+            "/api/v1/auth/reset-password",
+            "/actuator/health",
+            "/swagger-ui.html"
+    );
+
     private final JwtService jwtService;
     private final ObjectMapper objectMapper;
 
     public JwtAuthenticationFilter(JwtService jwtService, ObjectMapper objectMapper) {
         this.jwtService = jwtService;
         this.objectMapper = objectMapper;
+    }
+
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        String path = request.getRequestURI();
+        if (PUBLIC_EXACT_PATHS.contains(path)) {
+            return true;
+        }
+        if (path.startsWith("/api/v1/lookups/")
+                || path.startsWith("/v3/api-docs")
+                || path.startsWith("/swagger-ui")
+                || path.startsWith("/ws")) {
+            return true;
+        }
+        if (HttpMethod.GET.matches(request.getMethod())) {
+            return path.equals("/api/v1/sports")
+                    || path.matches("^/api/v1/sports/[^/]+$")
+                    || path.equals("/api/v1/standings")
+                    || path.matches("^/api/v1/standings/[^/]+$");
+        }
+        return false;
     }
 
     @Override

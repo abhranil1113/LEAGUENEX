@@ -60,4 +60,11 @@ class SecurityHardeningTest {
         mockMvc.perform(get("/api/v1/lookups/countries"))
                 .andExpect(status().isOk());
     }
+
+    @Test
+    void staleBearerTokenOnPublicLookupIsIgnoredNotRejected() throws Exception {
+        mockMvc.perform(get("/api/v1/lookups/countries")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer expired.or.stale.token"))
+                .andExpect(status().isOk());
+    }
 }

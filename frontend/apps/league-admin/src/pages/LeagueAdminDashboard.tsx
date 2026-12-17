@@ -48,10 +48,10 @@ export function LeagueAdminDashboard() {
     void load();
   }, [load]);
 
-  const totalMatches = Number(matchSummary.totalMatches ?? 0);
-  const completedMatches = Number(matchSummary.completedMatches ?? 0);
-  const pendingRegs = Number(regSummary.pendingCount ?? 0);
-  const pendingTransfers = Number(transferSummary.pendingCount ?? 0);
+  const totalMatches = Number(matchSummary.total_matches ?? matchSummary.totalMatches ?? 0);
+  const completedMatches = Number(matchSummary.completed_matches ?? matchSummary.completedMatches ?? 0);
+  const pendingRegs = Number(regSummary.pending_count ?? regSummary.pendingCount ?? 0);
+  const pendingTransfers = Number(transferSummary.pending_transfers ?? transferSummary.pendingTransfers ?? 0);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>

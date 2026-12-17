@@ -161,4 +161,36 @@ describe('LEAGUENEX Shared Frontend Architecture', () => {
     fireEvent.click(screen.getByRole('button', { name: /Next/i }));
     expect(onPage).toHaveBeenCalledWith(1);
   });
+
+  it('does not attach stale Bearer token to public login/register requests but attaches to protected requests', async () => {
+    const store = createBrowserTokenStore('lx_test_stale');
+    store.setTokens({
+      accessToken: fakeJwt(['ATHLETE_READ']),
+      refreshToken: 'stale-ref',
+      user: {
+        id: '11111111-1111-1111-1111-111111111111',
+        email: 'a@b.com',
+        firstName: 'A',
+        lastName: 'B',
+        status: 'ACTIVE',
+        roles: ['ATHLETE'],
+      },
+    });
+    const http = createHttpClient(store, vi.fn(), 'http://localhost:8080');
+    const seenAuth: Record<string, unknown> = {};
+    http.defaults.adapter = async (config) => {
+      seenAuth[config.url || ''] = config.headers?.Authorization;
+      return { data: { success: true, data: {} }, status: 200, statusText: 'OK', headers: {}, config };
+    };
+
+    await http.post('/api/v1/auth/login', { email: 'a@b.com', password: 'x' });
+    await http.post('/api/v1/auth/register', { email: 'a@b.com', password: 'x', firstName: 'A', lastName: 'B' });
+    await http.get('/api/v1/lookups/countries');
+    await http.get('/api/v1/auth/me');
+
+    expect(seenAuth['/api/v1/auth/login']).toBeUndefined();
+    expect(seenAuth['/api/v1/auth/register']).toBeUndefined();
+    expect(seenAuth['/api/v1/lookups/countries']).toBeUndefined();
+    expect(String(seenAuth['/api/v1/auth/me'])).toMatch(/^Bearer /);
+  });
 });

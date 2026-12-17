@@ -13,12 +13,15 @@ import com.leaguenex.common.exception.UnauthorizedOperationException;
 import com.leaguenex.identity.api.UserController;
 import com.leaguenex.identity.api.UserController.RoleAssignmentRequest;
 import com.leaguenex.identity.application.AuthService;
+import com.leaguenex.identity.application.LoginAttemptRecorder;
 import com.leaguenex.identity.application.PasswordResetTokenDelivery;
 import com.leaguenex.identity.application.ScopedAccessService;
 import com.leaguenex.identity.domain.RefreshToken;
 import com.leaguenex.identity.domain.User;
+import com.leaguenex.identity.dto.AuthDtos.AuthResponse;
 import com.leaguenex.identity.dto.AuthDtos.ChangePasswordRequest;
 import com.leaguenex.identity.dto.AuthDtos.LoginRequest;
+import com.leaguenex.identity.dto.AuthDtos.RegisterRequest;
 import com.leaguenex.identity.infrastructure.JwtService;
 import com.leaguenex.identity.infrastructure.RefreshTokenRepository;
 import com.leaguenex.identity.infrastructure.UserRepository;
@@ -50,6 +53,8 @@ class AuthSecurityRegressionTest {
     @Mock
     private PasswordResetTokenDelivery passwordResetTokenDelivery;
     @Mock
+    private LoginAttemptRecorder loginAttemptRecorder;
+    @Mock
     private ScopedAccessService scopedAccessService;
 
     private PasswordEncoder passwordEncoder;
@@ -68,6 +73,7 @@ class AuthSecurityRegressionTest {
                 jwtService,
                 jdbcTemplate,
                 passwordResetTokenDelivery,
+                loginAttemptRecorder,
                 604800000L
         );
         userController = new UserController(userRepository, jdbcTemplate, scopedAccessService);
@@ -127,6 +133,7 @@ class AuthSecurityRegressionTest {
                 org.mockito.ArgumentMatchers.contains("FROM login_attempts"),
                 eq(Integer.class),
                 eq("user@leaguenex.local"),
+                eq("user@leaguenex.local"),
                 eq("127.0.0.1"),
                 eq("127.0.0.1")
         )).thenReturn(10);
@@ -147,5 +154,48 @@ class AuthSecurityRegressionTest {
         assertThatThrownBy(() -> userController.assignRole(
                 auth, targetId, new RoleAssignmentRequest("SUPER_ADMIN", null, null, null, null, null)))
                 .isInstanceOf(UnauthorizedOperationException.class);
+    }
+
+    @Test
+    void registerAssignsDefaultAthleteRoleAndNotSuperAdmin() {
+        UUID newUserId = UUID.randomUUID();
+        when(userRepository.existsActiveByEmail("new@leaguenex.local")).thenReturn(false);
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> {
+            User u = inv.getArgument(0);
+            u.setId(newUserId);
+            return u;
+        });
+        when(jdbcTemplate.queryForList(org.mockito.ArgumentMatchers.contains("r.code"), eq(String.class), eq(newUserId)))
+                .thenReturn(List.of("ATHLETE"));
+        when(jdbcTemplate.queryForList(org.mockito.ArgumentMatchers.contains("p.code"), eq(String.class), eq(newUserId)))
+                .thenReturn(List.of("ATHLETE_READ", "ANALYTICS_READ"));
+
+        AuthResponse res = authService.register(new RegisterRequest(
+                "new@leaguenex.local", "StrongPass@123", "New", "Athlete", null));
+
+        verify(jdbcTemplate).update(
+                org.mockito.ArgumentMatchers.contains("'ATHLETE'"),
+                eq(newUserId)
+        );
+        assertThat(res.user().roles()).containsExactly("ATHLETE");
+        assertThat(res.user().roles()).doesNotContain("SUPER_ADMIN");
+    }
+
+    @Test
+    void failedLoginRecordsAttemptViaSeparateRecorderBeforeThrowing() {
+        when(jdbcTemplate.queryForObject(
+                org.mockito.ArgumentMatchers.contains("FROM login_attempts"),
+                eq(Integer.class),
+                eq("user@leaguenex.local"),
+                eq("user@leaguenex.local"),
+                eq("127.0.0.1"),
+                eq("127.0.0.1")
+        )).thenReturn(2);
+        when(userRepository.findActiveByEmail("user@leaguenex.local")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> authService.login(new LoginRequest("user@leaguenex.local", "Wrong@123", null), "127.0.0.1", "JUnit"))
+                .isInstanceOf(UnauthorizedOperationException.class);
+
+        verify(loginAttemptRecorder).record("user@leaguenex.local", null, "127.0.0.1", "JUnit", false, "INVALID_CREDENTIALS");
     }
 }

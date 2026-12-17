@@ -47,13 +47,26 @@ export function resolveApiBaseUrl(): string {
   return env?.VITE_API_BASE_URL || 'http://localhost:8080';
 }
 
-let refreshPromise: Promise<string | null> | null = null;
+const PUBLIC_AUTH_PATHS = [
+  '/api/v1/auth/login',
+  '/api/v1/auth/register',
+  '/api/v1/auth/refresh',
+  '/api/v1/auth/forgot-password',
+  '/api/v1/auth/reset-password',
+  '/api/v1/lookups/',
+];
+
+function isPublicRequest(url?: string): boolean {
+  if (!url) return false;
+  return PUBLIC_AUTH_PATHS.some((prefix) => url.includes(prefix));
+}
 
 export function createHttpClient(
   tokenStore: TokenStore,
   onSessionExpired?: () => void,
   baseURL: string = resolveApiBaseUrl()
 ): AxiosInstance {
+  let refreshPromise: Promise<string | null> | null = null;
   const client = axios.create({
     baseURL,
     timeout: 20000,
@@ -61,9 +74,11 @@ export function createHttpClient(
   });
 
   client.interceptors.request.use((config: InternalAxiosRequestConfig) => {
-    const token = tokenStore.getAccessToken();
-    if (token && !config.headers.Authorization) {
-      config.headers.Authorization = `Bearer ${token}`;
+    if (!isPublicRequest(config.url)) {
+      const token = tokenStore.getAccessToken();
+      if (token && !config.headers.Authorization) {
+        config.headers.Authorization = `Bearer ${token}`;
+      }
     }
     return config;
   });
@@ -76,9 +91,8 @@ export function createHttpClient(
         error.response?.status === 401 &&
         original &&
         !original._retry &&
-        !original.url?.includes('/api/v1/auth/login') &&
-        !original.url?.includes('/api/v1/auth/refresh') &&
-        !original.url?.includes('/api/v1/auth/register')
+        !isPublicRequest(original.url) &&
+        !original.url?.includes('/api/v1/auth/logout')
       ) {
         original._retry = true;
         const refreshToken = tokenStore.getRefreshToken();
