@@ -4,7 +4,7 @@ import { DataTable, StatusBadge } from '../ui/components';
 import type { GenericRecord } from '../types/common';
 
 export function NotificationsPage() {
-  const { api, refreshUnreadCount, hasPermission } = useAuth();
+  const { api, stomp, refreshUnreadCount, hasPermission } = useAuth();
   const [rows, setRows] = useState<GenericRecord[]>([]);
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [page, setPage] = useState(0);
@@ -13,9 +13,11 @@ export function NotificationsPage() {
   const [selectedDetail, setSelectedDetail] = useState<GenericRecord | null>(null);
   const [deliveryDetail, setDeliveryDetail] = useState<GenericRecord[] | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       const res = await api.disciplineNotifyAnalytics.listNotifications({
         unread: unreadOnly ? true : undefined,
@@ -24,6 +26,8 @@ export function NotificationsPage() {
       });
       setRows(res.content || []);
       setTotalPages(res.totalPages || 0);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to load notifications');
     } finally {
       setLoading(false);
     }
@@ -32,6 +36,13 @@ export function NotificationsPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    const unsub = stomp.subscribeUserNotifications(() => {
+      void load();
+    });
+    return () => unsub();
+  }, [stomp, load]);
 
   return (
     <div className="lx-card">
@@ -56,6 +67,7 @@ export function NotificationsPage() {
         </button>
       </div>
 
+      {error && <div className="lx-alert lx-alert-error" style={{ marginBottom: 12 }}>{error}</div>}
       <DataTable
         loading={loading}
         rows={rows}

@@ -124,15 +124,12 @@ export function AuthProvider({
   useEffect(() => {
     if (user && tokenStore.getAccessToken()) {
       void refreshUnreadCount();
-      stomp.connect(
-        () => tokenStore.getAccessToken(),
-        () => {
-          stomp.subscribeUserNotifications(() => {
-            setUnreadNotifications((c) => c + 1);
-          });
-        }
-      );
+      const unsub = stomp.subscribeUserNotifications(() => {
+        setUnreadNotifications((c) => c + 1);
+      });
+      stomp.connect(() => tokenStore.getAccessToken());
       return () => {
+        unsub();
         stomp.disconnect();
       };
     }

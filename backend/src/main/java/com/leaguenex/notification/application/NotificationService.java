@@ -145,10 +145,14 @@ public class NotificationService {
         }
         List<Map<String, Object>> failed = jdbcTemplate.queryForList(
                 """
-                SELECT channel, MAX(attempt_number) AS max_attempt
-                FROM notification_delivery
-                WHERE notification_id = ? AND status IN ('FAILED', 'BOUNCED')
-                GROUP BY channel
+                SELECT channel, attempt_number AS max_attempt
+                FROM (
+                    SELECT channel, status, attempt_number,
+                           ROW_NUMBER() OVER (PARTITION BY channel ORDER BY attempt_number DESC, created_at DESC) AS rn
+                    FROM notification_delivery
+                    WHERE notification_id = ?
+                ) latest
+                WHERE rn = 1 AND status IN ('FAILED', 'BOUNCED')
                 """,
                 notificationId
         );
@@ -180,6 +184,9 @@ public class NotificationService {
 
     @Transactional
     public BroadcastResponse broadcast(Authentication auth, BroadcastRequest req) {
+        if (req.organizationId() != null) {
+            scopedAccessService.requireOrganizationAccess(auth, req.organizationId());
+        }
         Set<UUID> recipients = new LinkedHashSet<>();
         if (req.userIds() != null) {
             recipients.addAll(req.userIds());
@@ -208,7 +215,7 @@ public class NotificationService {
 
         List<String> channels = (req.channels() == null || req.channels().isEmpty())
                 ? List.of("IN_APP")
-                : req.channels().stream().map(c -> c.trim().toUpperCase()).toList();
+                : req.channels().stream().map(c -> c.trim().toUpperCase()).distinct().toList();
         for (String c : channels) {
             if (!CHANNELS.contains(c)) {
                 throw new BusinessRuleException("Invalid notification channel: " + c);

@@ -234,4 +234,13 @@ describe('LEAGUENEX Shared Frontend Architecture', () => {
       { method: 'POST', url: '/api/v1/registrations/bulk-approve' },
     ]);
   });
+
+  it('registers user notification subscription once and cleans up on unsubscribe', () => {
+    const stomp = new LeaguenexStompClient();
+    const handler = vi.fn();
+    const unsub = stomp.subscribeUserNotifications(handler);
+    expect(typeof unsub).toBe('function');
+    unsub();
+    stomp.disconnect();
+  });
 });

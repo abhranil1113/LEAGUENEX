@@ -13,10 +13,12 @@ import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Processes pending notification_delivery rows without falsely reporting unconfigured channels as SENT.
+ * Claims pending notification_delivery rows in a short transaction, dispatches external
+ * channel providers without holding DB row locks, and persists the final delivery status.
  */
 @Component
 @ConditionalOnProperty(name = "leaguenex.notifications.worker.enabled", havingValue = "true", matchIfMissing = true)
@@ -26,74 +28,119 @@ public class NotificationDeliveryWorker {
 
     private final JdbcTemplate jdbcTemplate;
     private final ObjectProvider<JavaMailSender> mailSenderProvider;
+    private final TransactionTemplate transactionTemplate;
     private final boolean mailEnabled;
     private final String mailFrom;
 
     public NotificationDeliveryWorker(
             JdbcTemplate jdbcTemplate,
             ObjectProvider<JavaMailSender> mailSenderProvider,
+            PlatformTransactionManager transactionManager,
             @Value("${leaguenex.mail.enabled:false}") boolean mailEnabled,
             @Value("${leaguenex.mail.from:noreply@leaguenex.local}") String mailFrom
     ) {
         this.jdbcTemplate = jdbcTemplate;
         this.mailSenderProvider = mailSenderProvider;
+        this.transactionTemplate = new TransactionTemplate(transactionManager);
         this.mailEnabled = mailEnabled;
         this.mailFrom = mailFrom;
     }
 
     @Scheduled(fixedDelayString = "${leaguenex.notifications.worker.poll-interval-ms:10000}")
-    @Transactional
     public int processPendingDeliveries() {
-        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
-                """
-                SELECT nd.id, nd.channel, n.title, n.message, u.email
-                FROM notification_delivery nd
-                JOIN notifications n ON n.id = nd.notification_id
-                JOIN users u ON u.id = n.user_id
-                WHERE nd.status = 'PENDING'
-                ORDER BY nd.created_at ASC
-                LIMIT 50
-                FOR UPDATE OF nd SKIP LOCKED
-                """
-        );
+        List<Map<String, Object>> claimed = transactionTemplate.execute(status -> {
+            List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                    """
+                    SELECT nd.id, nd.channel, n.title, n.message, u.email
+                    FROM notification_delivery nd
+                    JOIN notifications n ON n.id = nd.notification_id
+                    JOIN users u ON u.id = n.user_id
+                    WHERE nd.status = 'PENDING' AND (nd.provider IS NULL OR nd.provider <> 'CLAIMED')
+                    ORDER BY nd.created_at ASC
+                    LIMIT 50
+                    FOR UPDATE OF nd SKIP LOCKED
+                    """
+            );
+            for (Map<String, Object> row : rows) {
+                jdbcTemplate.update(
+                        "UPDATE notification_delivery SET provider = 'CLAIMED' WHERE id = ?",
+                        row.get("id")
+                );
+            }
+            return rows;
+        });
+
+        if (claimed == null || claimed.isEmpty()) {
+            return 0;
+        }
 
         int processed = 0;
-        for (Map<String, Object> row : rows) {
+        for (Map<String, Object> row : claimed) {
             UUID deliveryId = (UUID) row.get("id");
             String channel = (String) row.get("channel");
-            if ("EMAIL".equals(channel)) {
-                JavaMailSender sender = mailEnabled ? mailSenderProvider.getIfAvailable() : null;
-                if (sender == null) {
-                    markFailed(deliveryId, "SMTP provider not configured (leaguenex.mail.enabled=false)");
+            DeliveryOutcome outcome = deliverViaChannel(
+                    channel,
+                    (String) row.get("email"),
+                    (String) row.get("title"),
+                    (String) row.get("message")
+            );
+            transactionTemplate.executeWithoutResult(status -> {
+                if (outcome.sent()) {
+                    jdbcTemplate.update(
+                            "UPDATE notification_delivery SET status = 'SENT', provider = ?, sent_at = now(), error_message = NULL WHERE id = ?",
+                            outcome.provider(), deliveryId
+                    );
                 } else {
-                    try {
-                        SimpleMailMessage msg = new SimpleMailMessage();
-                        msg.setFrom(mailFrom);
-                        msg.setTo((String) row.get("email"));
-                        msg.setSubject((String) row.get("title"));
-                        msg.setText((String) row.get("message"));
-                        sender.send(msg);
-                        jdbcTemplate.update(
-                                "UPDATE notification_delivery SET status = 'SENT', provider = 'SMTP', sent_at = now() WHERE id = ?",
-                                deliveryId
-                        );
-                    } catch (Exception ex) {
-                        markFailed(deliveryId, ex.getMessage());
-                    }
+                    log.debug("Notification deliveryId={} marked FAILED: {}", deliveryId, outcome.error());
+                    jdbcTemplate.update(
+                            "UPDATE notification_delivery SET status = 'FAILED', provider = ?, error_message = ? WHERE id = ?",
+                            outcome.provider(), outcome.error(), deliveryId
+                    );
                 }
-            } else {
-                markFailed(deliveryId, "External provider not configured for channel " + channel);
-            }
+            });
             processed++;
         }
         return processed;
     }
 
-    private void markFailed(UUID deliveryId, String reason) {
-        log.debug("Notification deliveryId={} marked FAILED: {}", deliveryId, reason);
-        jdbcTemplate.update(
-                "UPDATE notification_delivery SET status = 'FAILED', error_message = ? WHERE id = ?",
-                reason, deliveryId
-        );
+    private DeliveryOutcome deliverViaChannel(String channel, String email, String title, String message) {
+        if (channel == null) {
+            return DeliveryOutcome.failed("NONE", "Missing delivery channel");
+        }
+        return switch (channel) {
+            case "EMAIL" -> deliverEmail(email, title, message);
+            case "SMS" -> DeliveryOutcome.failed("SMS_UNCONFIGURED", "External SMS provider not configured");
+            case "PUSH" -> DeliveryOutcome.failed("PUSH_UNCONFIGURED", "External PUSH provider not configured");
+            case "WEBHOOK" -> DeliveryOutcome.failed("WEBHOOK_UNCONFIGURED", "External WEBHOOK provider not configured");
+            default -> DeliveryOutcome.failed("UNSUPPORTED", "Unsupported delivery channel: " + channel);
+        };
+    }
+
+    private DeliveryOutcome deliverEmail(String email, String title, String message) {
+        JavaMailSender sender = mailEnabled ? mailSenderProvider.getIfAvailable() : null;
+        if (sender == null) {
+            return DeliveryOutcome.failed("SMTP", "SMTP provider not configured (leaguenex.mail.enabled=false)");
+        }
+        try {
+            SimpleMailMessage msg = new SimpleMailMessage();
+            msg.setFrom(mailFrom);
+            msg.setTo(email);
+            msg.setSubject(title);
+            msg.setText(message);
+            sender.send(msg);
+            return DeliveryOutcome.sent("SMTP");
+        } catch (Exception ex) {
+            return DeliveryOutcome.failed("SMTP", ex.getMessage());
+        }
+    }
+
+    private record DeliveryOutcome(boolean sent, String provider, String error) {
+        static DeliveryOutcome sent(String provider) {
+            return new DeliveryOutcome(true, provider, null);
+        }
+
+        static DeliveryOutcome failed(String provider, String error) {
+            return new DeliveryOutcome(false, provider, error);
+        }
     }
 }
