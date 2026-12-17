@@ -85,8 +85,10 @@ public class FanMerchMediaFinanceController {
     @Transactional
     public ResponseEntity<ApiResponse<Void>> deleteFanPost(Authentication auth, @PathVariable UUID postId) {
         UUID userId = scopedAccessService.currentUserId(auth);
-        int deleted = jdbcTemplate.update("DELETE FROM fan_posts WHERE id = ? AND author_user_id = ?", postId, userId);
-        if (deleted == 0) throw new ResourceNotFoundException("Post not found or not owned by user");
+        int updated = jdbcTemplate.update(
+                "UPDATE fan_posts SET moderation_status = 'REMOVED', updated_at = now() WHERE id = ? AND author_user_id = ?",
+                postId, userId);
+        if (updated == 0) throw new ResourceNotFoundException("Post not found or not owned by user");
         return ResponseEntity.ok(ApiResponse.ok(null));
     }
 
@@ -102,18 +104,21 @@ public class FanMerchMediaFinanceController {
     }
 
     @GetMapping("/fan/posts/{postId}/comments")
-    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> listFanComments(@PathVariable UUID postId) {
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> listFanComments(
+            @PathVariable UUID postId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        int safeSize = Math.min(Math.max(size, 1), 100);
+        int offset = Math.max(page, 0) * safeSize;
         return ResponseEntity.ok(ApiResponse.ok(jdbcTemplate.queryForList(
-                "SELECT * FROM fan_comments WHERE post_id = ? AND moderation_status <> 'REMOVED' ORDER BY created_at ASC", postId)));
+                "SELECT * FROM fan_comments WHERE post_id = ? AND moderation_status <> 'REMOVED' ORDER BY created_at ASC LIMIT ? OFFSET ?",
+                postId, safeSize, offset)));
     }
 
     @PostMapping("/fan/posts/{postId}/likes")
     @Transactional
-    public ResponseEntity<ApiResponse<Map<String, Object>>> togglePostLike(Authentication auth, @PathVariable UUID postId) {
+    public ResponseEntity<ApiResponse<Map<String, Object>>> likePost(Authentication auth, @PathVariable UUID postId) {
         UUID userId = scopedAccessService.currentUserId(auth);
-        int removed = jdbcTemplate.update(
-                "DELETE FROM fan_likes WHERE user_id = ? AND target_type = 'POST' AND target_id = ?", userId, postId);
-        if (removed > 0) return ResponseEntity.ok(ApiResponse.ok(Map.of("liked", false)));
         jdbcTemplate.update(
                 "INSERT INTO fan_likes (user_id, target_type, target_id) VALUES (?, 'POST', ?) ON CONFLICT DO NOTHING",
                 userId, postId);
@@ -148,9 +153,24 @@ public class FanMerchMediaFinanceController {
     public ResponseEntity<ApiResponse<Map<String, Object>>> castPollVote(
             Authentication auth, @PathVariable UUID pollId, @RequestBody Map<String, String> body) {
         UUID userId = scopedAccessService.currentUserId(auth);
+        String option = body.get("option");
+        if (option == null || option.isBlank()) {
+            throw new BusinessRuleException("Poll option is required");
+        }
+        List<Map<String, Object>> polls = jdbcTemplate.queryForList(
+                "SELECT options_json::text AS options_json, expires_at FROM fan_polls WHERE id = ?", pollId);
+        if (polls.isEmpty()) throw new ResourceNotFoundException("Poll not found");
+        Timestamp expiresAt = (Timestamp) polls.get(0).get("expires_at");
+        if (expiresAt != null && expiresAt.toInstant().isBefore(Instant.now())) {
+            throw new BusinessRuleException("Poll has expired or is closed");
+        }
+        String optionsJson = String.valueOf(polls.get(0).get("options_json"));
+        if (!optionsJson.contains("\"" + option + "\"")) {
+            throw new BusinessRuleException("Invalid option for this poll");
+        }
         Map<String, Object> row = jdbcTemplate.queryForMap(
                 "INSERT INTO fan_poll_votes (poll_id, user_id, selected_option) VALUES (?, ?, ?) RETURNING *",
-                pollId, userId, body.get("option"));
+                pollId, userId, option);
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(row));
     }
 

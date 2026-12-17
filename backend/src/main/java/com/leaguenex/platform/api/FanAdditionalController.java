@@ -54,10 +54,17 @@ public class FanAdditionalController {
     @PreAuthorize("hasAuthority('IDENTITY_MANAGE') or hasAuthority('LEAGUE_WRITE')")
     @Transactional
     public ResponseEntity<ApiResponse<Map<String, Object>>> moderatePost(
-            @PathVariable UUID postId, @RequestBody Map<String, String> body) {
-        return ResponseEntity.ok(ApiResponse.ok(jdbcTemplate.queryForMap(
-                "UPDATE fan_posts SET moderation_status = ?, updated_at = now() WHERE id = ? RETURNING *",
-                String.valueOf(body.getOrDefault("status", "FLAGGED")).toUpperCase(), postId)));
+            Authentication auth, @PathVariable UUID postId, @RequestBody Map<String, String> body) {
+        String status = String.valueOf(body.getOrDefault("status", "FLAGGED")).toUpperCase();
+        if (!java.util.Set.of("APPROVED", "FLAGGED", "REMOVED").contains(status)) {
+            throw new com.leaguenex.common.exception.BusinessRuleException("Invalid moderation status");
+        }
+        Map<String, Object> row = jdbcTemplate.queryForMap(
+                "UPDATE fan_posts SET moderation_status = ?, updated_at = now() WHERE id = ? RETURNING *", status, postId);
+        jdbcTemplate.update(
+                "INSERT INTO audit_logs (actor_user_id, action, resource_type, resource_id) VALUES (?, 'FAN_POST_MODERATE', 'FAN_POST', ?)",
+                scopedAccessService.currentUserId(auth), postId);
+        return ResponseEntity.ok(ApiResponse.ok(row));
     }
 
     @DeleteMapping("/comments/{commentId}")
