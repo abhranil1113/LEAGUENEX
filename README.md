@@ -13,7 +13,7 @@ LEAGUENEX is a modular-monolith Java 21 / Spring Boot 3.4.3 backend for multi-or
 ## Technology Stack
 
 - **Backend:** Java 21, Spring Boot 3.4.3, Spring Web, Spring Data JPA, Spring Security, Spring Validation, Spring WebSocket, Spring Kafka, Spring Data Redis, Spring Mail, Springdoc OpenAPI 2.8.5, Spring Boot Actuator
-- **Database:** PostgreSQL 13+, Flyway (`V1`–`V20`), HikariCP, Hibernate `ddl-auto: validate`
+- **Database:** PostgreSQL 13+, Flyway (`V1`–`V32`), HikariCP, Hibernate `ddl-auto: validate`
 - **Testing:** JUnit 5, Mockito, MockMvc, Spring Security Test, Testcontainers (PostgreSQL)
 - **DevOps:** Docker (multi-stage non-root build), Docker Compose, Kubernetes manifests, GitHub Actions, Prometheus
 
@@ -32,7 +32,7 @@ LEAGUENEX is a modular-monolith Java 21 / Spring Boot 3.4.3 backend for multi-or
    ```bash
    docker compose -f infra/docker-compose.yml up -d postgres redis kafka
    ```
-3. Run the backend (Flyway runs `V1`–`V20` automatically on startup):
+3. Run the backend (Flyway runs `V1`–`V32` automatically on startup):
    ```bash
    mvn -f backend/pom.xml spring-boot:run
    ```
@@ -54,3 +54,20 @@ LEAGUENEX is a modular-monolith Java 21 / Spring Boot 3.4.3 backend for multi-or
 - Malformed or expired `Authorization: Bearer` tokens are rejected with `401 Unauthorized`.
 - File downloads require `virus_scan_status` to be `CLEAN` (or `SKIPPED`); when `CLAMAV_ENABLED=false`, uploads remain `PENDING` rather than being falsely marked clean.
 - Email/SMS/Push notification channels require configured providers (`MAIL_ENABLED=true` for SMTP); unconfigured channels record `FAILED` rather than silently succeeding.
+
+## Seven Role-Based Frontend Portals
+
+| # | Role | Portal App | Port | Start Command |
+|---|------|------------|------|---------------|
+| 1 | `SUPER_ADMIN` | `frontend/apps/super-admin` | `5173` | `npm --prefix frontend run dev:super-admin` |
+| 2 | `LEAGUE_ADMIN` | `frontend/apps/league-admin` | `5174` | `npm --prefix frontend run dev:league-admin` |
+| 3 | `CLUB_ADMIN` | `frontend/apps/club-admin` | `5175` | `npm --prefix frontend run dev:club-admin` |
+| 4 | `COACH` | `frontend/apps/coach` | `5176` | `npm --prefix frontend run dev:coach` |
+| 5 | `ATHLETE` | `frontend/apps/athlete` | `5177` | `npm --prefix frontend run dev:athlete` |
+| 6 | `REFEREE` | `frontend/apps/referee` | `5178` | `npm --prefix frontend run dev:referee` |
+| 7 | `FAN` | `frontend/apps/fan` | `5179` | `npm --prefix frontend run dev:fan` |
+
+Run all seven portals together:
+```bash
+npm --prefix frontend run dev:all
+```
