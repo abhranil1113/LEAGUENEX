@@ -1,6 +1,6 @@
 import React from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { Compass, LayoutDashboard, Radio, Search, Trophy, User, Vote } from 'lucide-react';
+import { Compass, LayoutDashboard, Radio, Search, Ticket, Trophy, User, Vote } from 'lucide-react';
 import {
   AuthProvider,
   ForgotPasswordPage,
@@ -21,6 +21,7 @@ import {
   FanProfilePage,
   FanRegisterPage,
 } from './pages/FanPortalPages';
+import { FanTicketingPage } from './pages/FanTicketingPage';
 
 const BRANDING: PortalBranding = {
   appName: 'LEAGUENEX',
@@ -37,6 +38,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { to: '/', label: 'Fan Hub', icon: <LayoutDashboard size={17} /> },
       { to: '/matches', label: 'Match Centre', icon: <Radio size={17} /> },
+      { to: '/tickets', label: 'Match Tickets', icon: <Ticket size={17} /> },
       { to: '/polls', label: 'Fan Polls', icon: <Vote size={17} /> },
       { to: '/directory', label: 'Clubs, Teams & Athletes', icon: <Compass size={17} /> },
       { to: '/standings', label: 'Standings & Rankings', icon: <Trophy size={17} /> },
@@ -68,6 +70,7 @@ export default function App() {
               <Routes>
                 <Route path="/" element={<FanDashboardPage />} />
                 <Route path="/matches" element={<FanMatchCentrePage />} />
+                <Route path="/tickets" element={<FanTicketingPage />} />
                 <Route path="/polls" element={<FanPollsPage />} />
                 <Route path="/directory" element={<FanDirectoryPage />} />
                 <Route path="/standings" element={<StandingsRankingsPage />} />

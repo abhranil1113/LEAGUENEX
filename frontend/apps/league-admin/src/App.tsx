@@ -26,6 +26,7 @@ import { LeagueAdminDashboard } from './pages/LeagueAdminDashboard';
 import { LeaguesAndSeasonsPage } from './pages/LeaguesAndSeasonsPage';
 import { CompetitionsPage } from './pages/CompetitionsPage';
 import { VenuesAndFixturesPage } from './pages/VenuesAndFixturesPage';
+import { SponsorsAndAdsPage } from './pages/SponsorsAndAdsPage';
 
 const BRANDING: PortalBranding = {
   appName: 'LEAGUENEX',
@@ -68,6 +69,7 @@ const NAV_GROUPS: NavGroup[] = [
     defaultOpen: true,
     items: [
       { to: '/matches', label: 'Live Matches & Verify', icon: <Radio size={17} />, permission: 'MATCH_OPERATE' },
+      { to: '/sponsors-ads', label: 'Sponsors & Ads', icon: <Trophy size={17} /> },
       { to: '/standings', label: 'Standings & Rankings', icon: <Trophy size={17} /> },
     ],
   },
@@ -106,6 +108,7 @@ export function App() {
           <Route path="/competitions" element={<PortalFrame><CompetitionsPage /></PortalFrame>} />
           <Route path="/venues-fixtures" element={<PortalFrame><VenuesAndFixturesPage /></PortalFrame>} />
           <Route path="/matches" element={<PortalFrame><MatchLiveConsolePage canVerify /></PortalFrame>} />
+          <Route path="/sponsors-ads" element={<PortalFrame><SponsorsAndAdsPage /></PortalFrame>} />
           <Route path="/standings" element={<PortalFrame><StandingsRankingsPage canRecalculate /></PortalFrame>} />
 
           <Route path="*" element={<Navigate to="/" replace />} />

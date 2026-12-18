@@ -80,8 +80,8 @@ public class TicketingRazorpayController {
     @PostMapping("/razorpay/webhook")
     public ResponseEntity<ApiResponse<Map<String, Object>>> razorpayWebhook(
             @RequestHeader(value = "X-Razorpay-Signature", required = false) String signature,
-            @RequestBody Map<String, Object> body) {
-        return ResponseEntity.ok(ApiResponse.ok(service.handleWebhook(signature, body.toString(), body)));
+            @RequestBody String rawPayload) {
+        return ResponseEntity.ok(ApiResponse.ok(service.handleWebhook(signature, rawPayload)));
     }
 
     @PostMapping("/admin/qr/validate")

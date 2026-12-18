@@ -1,10 +1,15 @@
 package com.leaguenex.ticketing.application;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.leaguenex.common.exception.BadRequestException;
 import com.leaguenex.common.exception.ForbiddenException;
 import com.leaguenex.common.exception.NotFoundException;
 import com.leaguenex.identity.application.ScopedAccessService;
 import java.math.BigDecimal;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Instant;
@@ -15,6 +20,7 @@ import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +30,8 @@ public class TicketingRazorpayService {
 
     private final JdbcTemplate jdbcTemplate;
     private final ScopedAccessService scopedAccessService;
+    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final HttpClient httpClient = HttpClient.newHttpClient();
 
     @Value("${RAZORPAY_KEY:${RAZORPAY_KEY_ID:}}")
     private String razorpayKeyId;
@@ -164,7 +172,11 @@ public class TicketingRazorpayService {
             throw new BadRequestException("One or more selected seats are already booked or reserved");
         }
 
-        String razorpayOrderId = "order_" + UUID.randomUUID().toString().replace("-", "").substring(0, 14);
+        if (razorpayKeyId == null || razorpayKeyId.isBlank() || razorpayKeySecret == null || razorpayKeySecret.isBlank()) {
+            throw new BadRequestException("Razorpay credentials (RAZORPAY_KEY / RAZORPAY_SECRET) are not configured");
+        }
+        long amountPaise = totalAmount.multiply(BigDecimal.valueOf(100)).longValueExact();
+        String razorpayOrderId = createRemoteRazorpayOrder(amountPaise, "INR", bookingRef);
         jdbcTemplate.update(
                 "INSERT INTO razorpay_payments (id, booking_id, razorpay_order_id, amount, currency, payment_status) " +
                         "VALUES (?, ?, ?, ?, 'INR', 'CREATED')",
@@ -210,15 +222,16 @@ public class TicketingRazorpayService {
             throw new BadRequestException("Order ID does not match booking");
         }
 
-        if (razorpayKeySecret != null && !razorpayKeySecret.isBlank()) {
-            String expected = hmacSha256Hex(razorpayOrderId + "|" + razorpayPaymentId, razorpayKeySecret);
-            if (!MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8),
-                    (razorpaySignature == null ? "" : razorpaySignature).getBytes(StandardCharsets.UTF_8))) {
-                jdbcTemplate.update(
-                        "UPDATE razorpay_payments SET payment_status = 'FAILED', updated_at = NOW() WHERE booking_id = ?",
-                        bookingId);
-                throw new BadRequestException("Invalid Razorpay payment signature");
-            }
+        if (razorpayKeySecret == null || razorpayKeySecret.isBlank()) {
+            throw new BadRequestException("Razorpay secret is not configured; cannot verify payment signature");
+        }
+        String expected = hmacSha256Hex(razorpayOrderId + "|" + razorpayPaymentId, razorpayKeySecret);
+        if (!MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8),
+                (razorpaySignature == null ? "" : razorpaySignature).getBytes(StandardCharsets.UTF_8))) {
+            jdbcTemplate.update(
+                    "UPDATE razorpay_payments SET payment_status = 'FAILED', updated_at = NOW() WHERE booking_id = ?",
+                    bookingId);
+            throw new BadRequestException("Invalid Razorpay payment signature");
         }
 
         String qrToken = "QR-" + UUID.randomUUID();
@@ -239,16 +252,52 @@ public class TicketingRazorpayService {
     }
 
     @Transactional
-    public Map<String, Object> handleWebhook(String signature, String payload, Map<String, Object> body) {
-        if (razorpayWebhookSecret != null && !razorpayWebhookSecret.isBlank()) {
-            String expected = hmacSha256Hex(payload, razorpayWebhookSecret);
-            if (!MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8),
-                    (signature == null ? "" : signature).getBytes(StandardCharsets.UTF_8))) {
-                throw new ForbiddenException("Invalid Razorpay webhook signature");
-            }
+    public Map<String, Object> handleWebhook(String signature, String rawPayload) {
+        if (razorpayWebhookSecret == null || razorpayWebhookSecret.isBlank()) {
+            throw new ForbiddenException("Razorpay webhook secret is not configured");
         }
-        String event = String.valueOf(body.getOrDefault("event", ""));
-        return Map.of("received", true, "event", event);
+        String expected = hmacSha256Hex(rawPayload, razorpayWebhookSecret);
+        if (!MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8),
+                (signature == null ? "" : signature).getBytes(StandardCharsets.UTF_8))) {
+            throw new ForbiddenException("Invalid Razorpay webhook signature");
+        }
+        try {
+            @SuppressWarnings("unchecked")
+            Map<String, Object> body = objectMapper.readValue(rawPayload, Map.class);
+            String event = String.valueOf(body.getOrDefault("event", ""));
+            if ("payment.captured".equals(event)) {
+                String orderId = extractNested(body, "payload", "payment", "entity", "order_id");
+                String paymentId = extractNested(body, "payload", "payment", "entity", "id");
+                if (orderId != null) {
+                    jdbcTemplate.update("UPDATE razorpay_payments SET payment_status = 'SUCCESS', razorpay_payment_id = COALESCE(razorpay_payment_id, ?), updated_at = NOW() WHERE razorpay_order_id = ?", paymentId, orderId);
+                }
+            } else if ("payment.failed".equals(event)) {
+                String orderId = extractNested(body, "payload", "payment", "entity", "order_id");
+                if (orderId != null) {
+                    jdbcTemplate.update("UPDATE razorpay_payments SET payment_status = 'FAILED', updated_at = NOW() WHERE razorpay_order_id = ?", orderId);
+                }
+            } else if ("refund.processed".equals(event)) {
+                String paymentId = extractNested(body, "payload", "refund", "entity", "payment_id");
+                if (paymentId != null) {
+                    jdbcTemplate.update("UPDATE razorpay_payments SET payment_status = 'REFUNDED', updated_at = NOW() WHERE razorpay_payment_id = ?", paymentId);
+                }
+            }
+            return Map.of("received", true, "event", event);
+        } catch (Exception e) {
+            throw new BadRequestException("Invalid Razorpay webhook payload");
+        }
+    }
+
+    @Scheduled(fixedDelay = 60000)
+    @Transactional
+    public void expirePendingReservations() {
+        List<UUID> expiredIds = jdbcTemplate.queryForList(
+                "SELECT id FROM ticket_bookings WHERE booking_status = 'PENDING_PAYMENT' AND expires_at < NOW()",
+                UUID.class);
+        for (UUID id : expiredIds) {
+            jdbcTemplate.update("UPDATE ticket_bookings SET booking_status = 'EXPIRED', updated_at = NOW() WHERE id = ?", id);
+            jdbcTemplate.update("DELETE FROM ticket_booking_seats WHERE booking_id = ?", id);
+        }
     }
 
     // ==================== QR CHECK-IN, CANCELLATION & OCCUPANCY ====================
@@ -258,23 +307,23 @@ public class TicketingRazorpayService {
         if (!scopedAccessService.isSuperAdmin() && !scopedAccessService.hasRole("LEAGUE_ADMIN")) {
             throw new ForbiddenException("Only authorized stadium staff can validate QR tickets");
         }
+        int updated = jdbcTemplate.update(
+                "UPDATE ticket_bookings SET checked_in_at = NOW(), checked_in_by = ?, updated_at = NOW() " +
+                        "WHERE qr_token = ? AND booking_status = 'CONFIRMED' AND checked_in_at IS NULL",
+                currentUserId(), qrToken);
+        if (updated == 1) {
+            return Map.of("status", "VALID", "valid", true);
+        }
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
-                "SELECT id, booking_reference, booking_status, checked_in_at FROM ticket_bookings WHERE qr_token = ?",
-                qrToken);
+                "SELECT booking_status, checked_in_at FROM ticket_bookings WHERE qr_token = ?", qrToken);
         if (rows.isEmpty()) {
             return Map.of("status", "INVALID", "valid", false);
         }
         Map<String, Object> row = rows.get(0);
-        if (!"CONFIRMED".equals(row.get("booking_status"))) {
-            return Map.of("status", row.get("booking_status"), "valid", false);
-        }
         if (row.get("checked_in_at") != null) {
             return Map.of("status", "ALREADY_USED", "valid", false, "checkedInAt", row.get("checked_in_at"));
         }
-        jdbcTemplate.update(
-                "UPDATE ticket_bookings SET checked_in_at = NOW(), checked_in_by = ?, updated_at = NOW() WHERE id = ?",
-                currentUserId(), row.get("id"));
-        return Map.of("status", "VALID", "valid", true, "bookingReference", row.get("booking_reference"));
+        return Map.of("status", row.get("booking_status"), "valid", false);
     }
 
     @Transactional
@@ -325,6 +374,44 @@ public class TicketingRazorpayService {
             result.put("bookedSeats", bookedSeats != null ? bookedSeats : 0L);
         }
         return result;
+    }
+
+    private String createRemoteRazorpayOrder(long amountPaise, String currency, String receipt) {
+        try {
+            String auth = Base64.getEncoder().encodeToString((razorpayKeyId + ":" + razorpayKeySecret).getBytes(StandardCharsets.UTF_8));
+            String json = objectMapper.writeValueAsString(Map.of(
+                    "amount", amountPaise,
+                    "currency", currency,
+                    "receipt", receipt
+            ));
+            HttpRequest req = HttpRequest.newBuilder()
+                    .uri(URI.create("https://api.razorpay.com/v1/orders"))
+                    .header("Authorization", "Basic " + auth)
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(json))
+                    .build();
+            HttpResponse<String> resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
+            if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
+                throw new BadRequestException("Razorpay order creation failed: HTTP " + resp.statusCode());
+            }
+            @SuppressWarnings("unchecked")
+            Map<String, Object> parsed = objectMapper.readValue(resp.body(), Map.class);
+            return String.valueOf(parsed.get("id"));
+        } catch (BadRequestException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new BadRequestException("Failed to contact Razorpay Orders API: " + e.getMessage());
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private String extractNested(Map<String, Object> map, String... keys) {
+        Object cur = map;
+        for (String k : keys) {
+            if (!(cur instanceof Map<?, ?> m)) return null;
+            cur = m.get(k);
+        }
+        return cur != null ? String.valueOf(cur) : null;
     }
 
     private String hmacSha256Hex(String data, String secret) {
