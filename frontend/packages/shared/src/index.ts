@@ -21,3 +21,4 @@ export * from './pages/HealthAndTrainingPages';
 export * from './storage/storage.types';
 export * from './storage/uploadManager';
 export * from './components/FileUpload';
+export * from './pages/SupportAndHealthPages';

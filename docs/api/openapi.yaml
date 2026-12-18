@@ -16618,6 +16618,132 @@ paths:
       responses:
         '200':
           description: Success
+  /api/v1/admin/monitoring/health:
+    get:
+      tags:
+      - Support & APM
+      summary: GET /api/v1/admin/monitoring/health
+      responses:
+        '200':
+          description: Success
+  /api/v1/admin/support/tickets:
+    get:
+      tags:
+      - Support & APM
+      summary: GET /api/v1/admin/support/tickets
+      responses:
+        '200':
+          description: Success
+  /api/v1/admin/support/tickets/{ticketId}/internal-notes:
+    post:
+      tags:
+      - Support & APM
+      summary: POST /api/v1/admin/support/tickets/{ticketId}/internal-notes
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: ticketId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/admin/support/tickets/{ticketId}/status:
+    patch:
+      tags:
+      - Support & APM
+      summary: PATCH /api/v1/admin/support/tickets/{ticketId}/status
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: ticketId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/monitoring/client-errors:
+    post:
+      tags:
+      - Support & APM
+      summary: POST /api/v1/monitoring/client-errors
+      responses:
+        '200':
+          description: Success
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/support/tickets:
+    post:
+      tags:
+      - Support & APM
+      summary: POST /api/v1/support/tickets
+      responses:
+        '200':
+          description: Success
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/support/tickets/me:
+    get:
+      tags:
+      - Support & APM
+      summary: GET /api/v1/support/tickets/me
+      responses:
+        '200':
+          description: Success
+  /api/v1/support/tickets/{ticketId}:
+    get:
+      tags:
+      - Support & APM
+      summary: GET /api/v1/support/tickets/{ticketId}
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: ticketId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/support/tickets/{ticketId}/reply:
+    post:
+      tags:
+      - Support & APM
+      summary: POST /api/v1/support/tickets/{ticketId}/reply
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: ticketId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
 components:
   securitySchemes:
     bearerAuth:
