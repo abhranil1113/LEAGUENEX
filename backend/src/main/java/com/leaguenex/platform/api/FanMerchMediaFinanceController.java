@@ -4,6 +4,8 @@ import com.leaguenex.common.api.ApiResponse;
 import com.leaguenex.common.exception.BusinessRuleException;
 import com.leaguenex.common.exception.ResourceNotFoundException;
 import com.leaguenex.identity.application.ScopedAccessService;
+import com.leaguenex.common.storage.FileService.DownloadableFile;
+import com.leaguenex.platform.application.BatchOnePlatformService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
@@ -11,7 +13,11 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.core.io.Resource;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -24,9 +30,12 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/api/v1")
@@ -35,10 +44,15 @@ public class FanMerchMediaFinanceController {
 
     private final JdbcTemplate jdbcTemplate;
     private final ScopedAccessService scopedAccessService;
+    private final BatchOnePlatformService batchOneService;
 
-    public FanMerchMediaFinanceController(JdbcTemplate jdbcTemplate, ScopedAccessService scopedAccessService) {
+    public FanMerchMediaFinanceController(
+            JdbcTemplate jdbcTemplate,
+            ScopedAccessService scopedAccessService,
+            BatchOnePlatformService batchOneService) {
         this.jdbcTemplate = jdbcTemplate;
         this.scopedAccessService = scopedAccessService;
+        this.batchOneService = batchOneService;
     }
 
     // ── Fan Engagement (/api/v1/fan) ────────────────────────────────────────
@@ -206,7 +220,10 @@ public class FanMerchMediaFinanceController {
     @PreAuthorize("hasAuthority('CLUB_WRITE') or hasAuthority('LEAGUE_WRITE')")
     @Transactional
     public ResponseEntity<ApiResponse<Map<String, Object>>> updateMerchProduct(
-            @PathVariable UUID productId, @RequestBody Map<String, Object> body) {
+            Authentication auth, @PathVariable UUID productId, @RequestBody Map<String, Object> body) {
+        List<UUID> orgs = jdbcTemplate.queryForList("SELECT organization_id FROM products WHERE id = ?", UUID.class, productId);
+        if (orgs.isEmpty()) throw new ResourceNotFoundException("Product not found");
+        scopedAccessService.requireOrganizationAccess(auth, orgs.get(0));
         BigDecimal price = body.get("basePrice") != null ? new BigDecimal(String.valueOf(body.get("basePrice"))) : null;
         Map<String, Object> row = jdbcTemplate.queryForMap(
                 "UPDATE products SET name = COALESCE(?, name), description = COALESCE(?, description), base_price = COALESCE(?, base_price) WHERE id = ? RETURNING *",
@@ -214,11 +231,20 @@ public class FanMerchMediaFinanceController {
         return ResponseEntity.ok(ApiResponse.ok(row));
     }
 
+    @PatchMapping("/merch/products/{productId}/publish")
+    @PreAuthorize("hasAuthority('CLUB_WRITE') or hasAuthority('LEAGUE_WRITE')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> publishMerchProduct(
+            Authentication auth, @PathVariable UUID productId, @RequestBody(required = false) Map<String, Object> body) {
+        boolean active = body == null
+                || (!Boolean.FALSE.equals(body.get("active")) && !Boolean.FALSE.equals(body.get("publish")));
+        return ResponseEntity.ok(ApiResponse.ok(batchOneService.publishProduct(auth, productId, active)));
+    }
+
     @DeleteMapping("/merch/products/{productId}")
     @PreAuthorize("hasAuthority('CLUB_WRITE') or hasAuthority('LEAGUE_WRITE')")
     @Transactional
-    public ResponseEntity<ApiResponse<Void>> deleteMerchProduct(@PathVariable UUID productId) {
-        jdbcTemplate.update("UPDATE products SET active = false WHERE id = ?", productId);
+    public ResponseEntity<ApiResponse<Void>> deleteMerchProduct(Authentication auth, @PathVariable UUID productId) {
+        batchOneService.publishProduct(auth, productId, false);
         return ResponseEntity.ok(ApiResponse.ok(null));
     }
 
@@ -226,6 +252,76 @@ public class FanMerchMediaFinanceController {
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> listProductVariants(@PathVariable UUID productId) {
         return ResponseEntity.ok(ApiResponse.ok(jdbcTemplate.queryForList(
                 "SELECT * FROM product_variants WHERE product_id = ?", productId)));
+    }
+
+    @PostMapping("/merch/products/{productId}/variants")
+    @PreAuthorize("hasAuthority('CLUB_WRITE') or hasAuthority('LEAGUE_WRITE')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> createProductVariant(
+            Authentication auth, @PathVariable UUID productId, @RequestBody Map<String, Object> body) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.ok(batchOneService.createVariant(auth, productId, body)));
+    }
+
+    @PutMapping("/merch/variants/{variantId}")
+    @PreAuthorize("hasAuthority('CLUB_WRITE') or hasAuthority('LEAGUE_WRITE')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> updateProductVariant(
+            Authentication auth, @PathVariable UUID variantId, @RequestBody Map<String, Object> body) {
+        return ResponseEntity.ok(ApiResponse.ok(batchOneService.updateVariant(auth, variantId, body)));
+    }
+
+    @DeleteMapping("/merch/variants/{variantId}")
+    @PreAuthorize("hasAuthority('CLUB_WRITE') or hasAuthority('LEAGUE_WRITE')")
+    public ResponseEntity<ApiResponse<Void>> deleteProductVariant(Authentication auth, @PathVariable UUID variantId) {
+        batchOneService.deleteVariant(auth, variantId);
+        return ResponseEntity.ok(ApiResponse.ok(null));
+    }
+
+    @PatchMapping("/merch/variants/{variantId}/stock")
+    @PreAuthorize("hasAuthority('CLUB_WRITE') or hasAuthority('LEAGUE_WRITE')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> adjustVariantStock(
+            Authentication auth, @PathVariable UUID variantId, @RequestBody Map<String, Object> body) {
+        return ResponseEntity.ok(ApiResponse.ok(batchOneService.adjustVariantStock(auth, variantId, body)));
+    }
+
+    @GetMapping("/merch/cart")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getCart(Authentication auth) {
+        return ResponseEntity.ok(ApiResponse.ok(batchOneService.getOrCreateCart(auth)));
+    }
+
+    @PostMapping("/merch/cart/items")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> addCartItem(
+            Authentication auth, @RequestBody Map<String, Object> body) {
+        UUID variantId = UUID.fromString(String.valueOf(body.get("variantId")));
+        int qty = ((Number) body.get("quantity")).intValue();
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.ok(batchOneService.addCartItem(auth, variantId, qty)));
+    }
+
+    @PatchMapping("/merch/cart/items/{itemId}")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> updateCartItem(
+            Authentication auth, @PathVariable UUID itemId, @RequestBody Map<String, Object> body) {
+        int qty = ((Number) body.get("quantity")).intValue();
+        return ResponseEntity.ok(ApiResponse.ok(batchOneService.updateCartItem(auth, itemId, qty)));
+    }
+
+    @DeleteMapping("/merch/cart/items/{itemId}")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> removeCartItem(
+            Authentication auth, @PathVariable UUID itemId) {
+        return ResponseEntity.ok(ApiResponse.ok(batchOneService.removeCartItem(auth, itemId)));
+    }
+
+    @DeleteMapping("/merch/cart")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> clearCart(Authentication auth) {
+        return ResponseEntity.ok(ApiResponse.ok(batchOneService.clearCart(auth)));
+    }
+
+    @PostMapping("/merch/cart/checkout")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> checkoutCart(
+            Authentication auth,
+            @RequestBody(required = false) Map<String, Object> body,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.ok(batchOneService.checkoutCart(auth, body, idempotencyKey)));
     }
 
     @PostMapping("/merch/orders")
@@ -286,13 +382,36 @@ public class FanMerchMediaFinanceController {
         return ResponseEntity.ok(ApiResponse.ok(rows.get(0)));
     }
 
+    @GetMapping("/merch/admin/orders")
+    @PreAuthorize("hasAuthority('CLUB_WRITE') or hasAuthority('LEAGUE_WRITE') or hasAuthority('IDENTITY_MANAGE')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> listAdminMerchOrders(
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) UUID userId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ResponseEntity.ok(ApiResponse.ok(batchOneService.listAdminOrders(status, userId, page, size)));
+    }
+
+    @PostMapping("/merch/orders/{orderId}/refund")
+    @PreAuthorize("hasAuthority('CLUB_WRITE') or hasAuthority('LEAGUE_WRITE') or hasAuthority('IDENTITY_MANAGE')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> refundMerchOrder(
+            Authentication auth,
+            @PathVariable UUID orderId,
+            @RequestBody(required = false) Map<String, String> body,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        String reason = body != null ? body.get("reason") : null;
+        return ResponseEntity.ok(ApiResponse.ok(batchOneService.refundOrder(auth, orderId, reason, idempotencyKey)));
+    }
+
     @PatchMapping("/merch/orders/{orderId}/status")
     @PreAuthorize("hasAuthority('CLUB_WRITE') or hasAuthority('LEAGUE_WRITE')")
     @Transactional
     public ResponseEntity<ApiResponse<Map<String, Object>>> updateMerchOrderStatus(
             @PathVariable UUID orderId, @RequestBody Map<String, String> body) {
+        String status = body.get("status");
+        BatchOnePlatformService.validateOrderStatus(status);
         Map<String, Object> row = jdbcTemplate.queryForMap(
-                "UPDATE merch_orders SET status = ? WHERE id = ? RETURNING *", body.get("status"), orderId);
+                "UPDATE merch_orders SET status = ? WHERE id = ? RETURNING *", status.toUpperCase(), orderId);
         return ResponseEntity.ok(ApiResponse.ok(row));
     }
 
@@ -311,6 +430,30 @@ public class FanMerchMediaFinanceController {
                 String.valueOf(body.getOrDefault("mediaType", "IMAGE")).toUpperCase(),
                 String.valueOf(body.get("title")), body.get("externalUrl"));
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(row));
+    }
+
+    @PostMapping(value = "/media/assets/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('LEAGUE_WRITE') or hasAuthority('CLUB_WRITE')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> uploadMultipartMediaAsset(
+            Authentication auth,
+            @RequestPart("file") MultipartFile file,
+            @RequestParam String targetType,
+            @RequestParam UUID targetId,
+            @RequestParam(defaultValue = "IMAGE") String mediaType,
+            @RequestParam String title,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(
+                batchOneService.uploadMultipartMediaAsset(auth, file, targetType, targetId, mediaType, title, idempotencyKey)));
+    }
+
+    @GetMapping("/media/assets/{assetId}/download")
+    public ResponseEntity<Resource> downloadMediaAsset(Authentication auth, @PathVariable UUID assetId) {
+        DownloadableFile downloaded = batchOneService.downloadMediaAsset(auth, assetId);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(downloaded.metadata().getMimeType()))
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename(downloaded.metadata().getOriginalFilename()).build().toString())
+                .body(downloaded.resource());
     }
 
     @GetMapping("/media/assets")
@@ -359,6 +502,26 @@ public class FanMerchMediaFinanceController {
                 "SELECT * FROM news_articles WHERE status = 'PUBLISHED' ORDER BY published_at DESC NULLS LAST, created_at DESC")));
     }
 
+    @GetMapping("/media/news/drafts")
+    @PreAuthorize("hasAuthority('LEAGUE_WRITE') or hasAuthority('CLUB_WRITE')")
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> listNewsDrafts() {
+        return ResponseEntity.ok(ApiResponse.ok(batchOneService.listNewsDrafts()));
+    }
+
+    @PutMapping("/media/news/{articleId}")
+    @PreAuthorize("hasAuthority('LEAGUE_WRITE') or hasAuthority('CLUB_WRITE')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> updateNewsArticle(
+            Authentication auth, @PathVariable UUID articleId, @RequestBody Map<String, Object> body) {
+        return ResponseEntity.ok(ApiResponse.ok(batchOneService.updateNewsArticle(auth, articleId, body)));
+    }
+
+    @PatchMapping("/media/news/{articleId}/archive")
+    @PreAuthorize("hasAuthority('LEAGUE_WRITE') or hasAuthority('CLUB_WRITE')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> archiveNewsArticle(
+            Authentication auth, @PathVariable UUID articleId) {
+        return ResponseEntity.ok(ApiResponse.ok(batchOneService.archiveNewsArticle(auth, articleId)));
+    }
+
     @GetMapping("/media/news/{articleId}")
     public ResponseEntity<ApiResponse<Map<String, Object>>> getNewsArticle(@PathVariable UUID articleId) {
         return ResponseEntity.ok(ApiResponse.ok(jdbcTemplate.queryForMap(
@@ -388,6 +551,19 @@ public class FanMerchMediaFinanceController {
                 String.valueOf(body.get("streamUrl")),
                 Timestamp.from(Instant.parse(String.valueOf(body.get("startsAt")))));
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(row));
+    }
+
+    @GetMapping("/media/streams/upcoming")
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> listUpcomingStreams() {
+        return ResponseEntity.ok(ApiResponse.ok(batchOneService.listUpcomingStreams()));
+    }
+
+    @PatchMapping("/media/streams/{streamId}/status")
+    @PreAuthorize("hasAuthority('COMPETITION_MANAGE') or hasAuthority('MATCH_WRITE')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> updateStreamStatus(
+            Authentication auth, @PathVariable UUID streamId, @RequestBody Map<String, String> body) {
+        return ResponseEntity.ok(ApiResponse.ok(
+                batchOneService.updateStreamStatus(auth, streamId, body.get("status"))));
     }
 
     @GetMapping("/media/streams/{matchId}")
@@ -452,9 +628,32 @@ public class FanMerchMediaFinanceController {
     public ResponseEntity<ApiResponse<Map<String, Object>>> approveExpense(
             Authentication auth, @PathVariable UUID expenseId) {
         UUID approverId = scopedAccessService.currentUserId(auth);
+        List<Map<String, Object>> existing = jdbcTemplate.queryForList(
+                "SELECT organization_id, status FROM expenses WHERE id = ?", expenseId);
+        if (existing.isEmpty()) throw new ResourceNotFoundException("Expense not found");
+        scopedAccessService.requireOrganizationAccess(auth, (UUID) existing.get(0).get("organization_id"));
+        if (!"PENDING".equals(existing.get(0).get("status"))) {
+            throw new BusinessRuleException("Only PENDING expenses can be approved");
+        }
         Map<String, Object> row = jdbcTemplate.queryForMap(
                 "UPDATE expenses SET status = 'APPROVED', approved_by = ? WHERE id = ? RETURNING *", approverId, expenseId);
         return ResponseEntity.ok(ApiResponse.ok(row));
+    }
+
+    @PatchMapping("/finance/expenses/{expenseId}/reject")
+    @PreAuthorize("hasAuthority('LEAGUE_WRITE') or hasAuthority('IDENTITY_MANAGE')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> rejectExpense(
+            Authentication auth, @PathVariable UUID expenseId) {
+        return ResponseEntity.ok(ApiResponse.ok(batchOneService.rejectExpense(auth, expenseId)));
+    }
+
+    @PatchMapping("/finance/expenses/{expenseId}/pay")
+    @PreAuthorize("hasAuthority('LEAGUE_WRITE') or hasAuthority('IDENTITY_MANAGE')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> payExpense(
+            Authentication auth,
+            @PathVariable UUID expenseId,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        return ResponseEntity.ok(ApiResponse.ok(batchOneService.payExpense(auth, expenseId, idempotencyKey)));
     }
 
     @PostMapping("/finance/prize-distributions")
@@ -476,24 +675,65 @@ public class FanMerchMediaFinanceController {
         return ResponseEntity.ok(ApiResponse.ok(jdbcTemplate.queryForList("SELECT * FROM prize_distributions ORDER BY created_at DESC")));
     }
 
+    @PatchMapping("/finance/prize-distributions/{prizeId}/disburse")
+    @PreAuthorize("hasAuthority('COMPETITION_MANAGE') or hasAuthority('LEAGUE_WRITE')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> disbursePrizeDistribution(
+            Authentication auth,
+            @PathVariable UUID prizeId,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        return ResponseEntity.ok(ApiResponse.ok(
+                batchOneService.disbursePrizeDistribution(auth, prizeId, idempotencyKey)));
+    }
+
     @PostMapping("/finance/salary-payments")
     @PreAuthorize("hasAuthority('CLUB_WRITE') or hasAuthority('LEAGUE_WRITE')")
-    @Transactional
     public ResponseEntity<ApiResponse<Map<String, Object>>> recordSalaryPayment(
-            Authentication auth, @RequestBody Map<String, Object> body) {
-        UUID orgId = UUID.fromString(String.valueOf(body.get("organizationId")));
-        scopedAccessService.requireOrganizationAccess(auth, orgId);
-        Map<String, Object> row = jdbcTemplate.queryForMap(
-                "INSERT INTO salary_payments (organization_id, recipient_user_id, period_label, amount, status) VALUES (?, ?, ?, ?, 'PAID') RETURNING *",
-                orgId, UUID.fromString(String.valueOf(body.get("recipientUserId"))),
-                String.valueOf(body.get("periodLabel")), new BigDecimal(String.valueOf(body.get("amount"))));
-        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(row));
+            Authentication auth,
+            @RequestBody Map<String, Object> body,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.ok(batchOneService.scheduleSalaryPayment(auth, body, idempotencyKey)));
+    }
+
+    @PatchMapping("/finance/salary-payments/{salaryId}/pay")
+    @PreAuthorize("hasAuthority('CLUB_WRITE') or hasAuthority('LEAGUE_WRITE')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> paySalary(
+            Authentication auth,
+            @PathVariable UUID salaryId,
+            @RequestBody(required = false) Map<String, String> body,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        String txRef = body != null ? body.get("transactionReference") : null;
+        return ResponseEntity.ok(ApiResponse.ok(batchOneService.paySalary(auth, salaryId, txRef, idempotencyKey)));
     }
 
     @GetMapping("/finance/salary-payments")
     @PreAuthorize("hasAuthority('ANALYTICS_READ') or hasAuthority('CLUB_WRITE')")
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> listSalaryPayments() {
         return ResponseEntity.ok(ApiResponse.ok(jdbcTemplate.queryForList("SELECT * FROM salary_payments ORDER BY created_at DESC")));
+    }
+
+    @GetMapping("/finance/ledger")
+    @PreAuthorize("hasAuthority('ANALYTICS_READ') or hasAuthority('CLUB_WRITE') or hasAuthority('LEAGUE_WRITE')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getFinancialLedger(
+            Authentication auth,
+            @RequestParam(required = false) UUID organizationId,
+            @RequestParam(required = false) UUID clubId,
+            @RequestParam(required = false) String entryType,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "25") int size) {
+        return ResponseEntity.ok(ApiResponse.ok(
+                batchOneService.getFinancialLedger(auth, organizationId, clubId, entryType, page, size)));
+    }
+
+    @GetMapping("/finance/export")
+    @PreAuthorize("hasAuthority('ANALYTICS_READ') or hasAuthority('CLUB_WRITE') or hasAuthority('LEAGUE_WRITE')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> exportFinancialReport(
+            Authentication auth,
+            @RequestParam(required = false) UUID organizationId,
+            @RequestParam(required = false) UUID clubId,
+            @RequestParam(defaultValue = "CSV") String format) {
+        return ResponseEntity.ok(ApiResponse.ok(
+                batchOneService.exportFinancialReport(auth, organizationId, clubId, format)));
     }
 
     @GetMapping("/finance/summary/{clubId}/{season}")

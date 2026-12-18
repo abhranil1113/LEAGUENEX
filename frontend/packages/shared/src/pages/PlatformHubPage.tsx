@@ -73,6 +73,17 @@ export function PlatformHubPage() {
   const [langInput, setLangInput] = useState('en');
   const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
 
+  const [cart, setCart] = useState<GenericRecord | null>(null);
+  const [adminOrders, setAdminOrders] = useState<GenericRecord[]>([]);
+  const [newsDrafts, setNewsDrafts] = useState<GenericRecord[]>([]);
+  const [upcomingStreams, setUpcomingStreams] = useState<GenericRecord[]>([]);
+  const [ledger, setLedger] = useState<GenericRecord[]>([]);
+  const [lowStockEquipment, setLowStockEquipment] = useState<GenericRecord[]>([]);
+  const [readiness, setReadiness] = useState<GenericRecord | null>(null);
+  const [fantasySquad, setFantasySquad] = useState<GenericRecord | null>(null);
+  const [mediaFile, setMediaFile] = useState<File | null>(null);
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [emergencyPhone, setEmergencyPhone] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
@@ -80,7 +91,7 @@ export function PlatformHubPage() {
     setLoading(true);
     setErr(null);
     try {
-      const [p, pr, ord, n, as, prog, prefs, sp, sc, av] = await Promise.all([
+      const [p, pr, ord, n, as, prog, prefs, c, up] = await Promise.all([
         api.platform.listFanPosts(),
         api.platform.listProducts(),
         api.platform.listMerchOrders(),
@@ -88,9 +99,8 @@ export function PlatformHubPage() {
         api.platform.listMediaAssets(),
         api.platform.listAcademyPrograms(),
         api.platform.getMyUserPreferences(),
-        api.expansions.listSponsors().catch(() => []),
-        api.expansions.listScoutingReports().catch(() => []),
-        api.expansions.listMyOfficialAvailability().catch(() => []),
+        api.platform.getCart(),
+        api.platform.listUpcomingStreams(),
       ]);
       setPosts(p || []);
       setProducts(pr || []);
@@ -99,12 +109,31 @@ export function PlatformHubPage() {
       setAssets(as || []);
       setPrograms(prog || []);
       setUserPrefs(prefs);
+      setCart(c);
+      setUpcomingStreams(up || []);
+
+      const [sp, sc, av] = await Promise.all([
+        api.expansions.listSponsors(),
+        api.expansions.listScoutingReports(),
+        hasPermission('MATCH_WRITE') || hasPermission('COMPETITION_MANAGE')
+          ? api.expansions.listMyOfficialAvailability()
+          : Promise.resolve([]),
+      ]);
       setSponsors(sp || []);
       setScouting(sc || []);
       setAvailability(av || []);
 
+      if (hasPermission('LEAGUE_WRITE') || hasPermission('CLUB_WRITE')) {
+        const [drafts, admOrd] = await Promise.all([
+          api.platform.listNewsDrafts(),
+          api.platform.listAdminMerchOrders({ page: 0, size: 20 }),
+        ]);
+        setNewsDrafts(drafts || []);
+        setAdminOrders(Array.isArray(admOrd?.items) ? admOrd.items : []);
+      }
+
       if (hasPermission('ANALYTICS_READ')) {
-        const [runs, mlExp, fa, ma, b, ex, pz, sal] = await Promise.all([
+        const [runs, mlExp, fa, ma, b, ex, pz, sal, led] = await Promise.all([
           api.platform.getModelStatus(),
           api.expansions.listMlModelRuns(),
           api.platform.getFanEngagementAnalytics(),
@@ -113,6 +142,7 @@ export function PlatformHubPage() {
           api.platform.listExpenses(),
           api.platform.listPrizeDistributions(),
           api.platform.listSalaryPayments(),
+          api.platform.getFinancialLedger({ page: 0, size: 25 }),
         ]);
         setMlRuns(runs?.length ? runs : mlExp || []);
         setFanAnalytics(fa);
@@ -121,16 +151,19 @@ export function PlatformHubPage() {
         setExpenses(ex || []);
         setPrizes(pz || []);
         setSalaries(sal || []);
+        setLedger(Array.isArray(led?.items) ? led.items : []);
       }
       if (hasPermission('TEAM_READ')) {
-        const [sess, eq, maint, tr] = await Promise.all([
+        const [sess, eq, lowEq, maint, tr] = await Promise.all([
           api.platform.listTrainingSessions(),
           api.platform.listEquipment(),
+          api.platform.listLowStockEquipment(5),
           api.platform.listEquipmentMaintenance(),
           api.platform.listTravelPlans(),
         ]);
         setSessions(sess || []);
         setEquipment(eq || []);
+        setLowStockEquipment(lowEq || []);
         setMaintenance(maint || []);
         setTravelPlans(tr || []);
       }
@@ -305,8 +338,14 @@ export function PlatformHubPage() {
                   render: (r) => (
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                       <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(async () => { await api.platform.getProduct(String(r.id)); setVariants(await api.platform.listProductVariants(String(r.id))); }, 'Loaded variants')}>Variants</button>
-                      <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(() => api.platform.updateProduct(String(r.id), { name: String(r.name) }), 'Updated')}>Edit</button>
-                      <button type="button" className="lx-btn lx-btn-danger" onClick={() => void runAction(() => api.platform.deleteProduct(String(r.id)), 'Archived')}>Archive</button>
+                      {(hasPermission('CLUB_WRITE') || hasPermission('LEAGUE_WRITE')) && (
+                        <>
+                          <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(() => api.platform.publishProduct(String(r.id), !r.active), r.active ? 'Unpublished' : 'Published')}>{r.active ? 'Unpublish' : 'Publish'}</button>
+                          <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(() => api.platform.createProductVariant(String(r.id), { sku: `SKU-${String(r.id).slice(0, 6)}-${Date.now() % 1000}`, size: 'L', stockQuantity: 10 }), 'Variant added')}>+ Variant</button>
+                          <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(() => api.platform.updateProduct(String(r.id), { name: String(r.name) }), 'Updated')}>Edit</button>
+                          <button type="button" className="lx-btn lx-btn-danger" onClick={() => void runAction(() => api.platform.deleteProduct(String(r.id)), 'Archived')}>Archive</button>
+                        </>
+                      )}
                     </div>
                   ),
                 },
@@ -315,15 +354,34 @@ export function PlatformHubPage() {
             {variants.length > 0 && (
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 {variants.map((v) => (
-                  <button key={String(v.id)} type="button" className="lx-btn lx-btn-gold" onClick={() => void runAction(() => api.platform.placeMerchOrder(String(v.id), 1), 'Order placed')}>
-                    Buy {String(v.sku)}
-                  </button>
+                  <div key={String(v.id)} style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+                    <button type="button" className="lx-btn lx-btn-gold" onClick={() => void runAction(() => api.platform.addCartItem(String(v.id), 1), 'Added to cart')}>
+                      + Cart {String(v.sku)} ({String(v.stock_quantity ?? 0)})
+                    </button>
+                    {(hasPermission('CLUB_WRITE') || hasPermission('LEAGUE_WRITE')) && (
+                      <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(() => api.platform.adjustVariantStock(String(v.id), { delta: 5 }), 'Stock +5')}>+5 Stock</button>
+                    )}
+                  </div>
                 ))}
               </div>
             )}
+            <div style={{ borderTop: '1px solid var(--lx-border)', paddingTop: 8 }}>
+              <strong>Shopping Cart ({Array.isArray(cart?.items) ? cart.items.length : 0} items • Subtotal: {String(cart?.subtotal ?? 0)})</strong>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
+                <button type="button" className="lx-btn lx-btn-primary" onClick={() => void runAction(() => api.platform.checkoutCart({}, `chk-${Date.now()}`), 'Cart checked out')}>Checkout Cart</button>
+                <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(() => api.platform.clearCart(), 'Cart cleared')}>Clear Cart</button>
+              </div>
+              {Array.isArray(cart?.items) && cart.items.map((item: GenericRecord) => (
+                <div key={String(item.id)} style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 4, fontSize: 12 }}>
+                  <span>{String(item.product_name)} ({String(item.sku)}) x {String(item.quantity)}</span>
+                  <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(() => api.platform.updateCartItem(String(item.id), Number(item.quantity) + 1), 'Quantity updated')}>+1</button>
+                  <button type="button" className="lx-btn lx-btn-danger" onClick={() => void runAction(() => api.platform.removeCartItem(String(item.id)), 'Removed')}>Remove</button>
+                </div>
+              ))}
+            </div>
           </div>
           <div className="lx-card">
-            <h3 style={{ marginTop: 0 }}>My Merch Orders ({orders.length})</h3>
+            <h3 style={{ marginTop: 0 }}>My Merch Orders ({orders.length}) • Admin Orders ({adminOrders.length})</h3>
             <DataTable
               rows={orders}
               keyExtractor={(r) => String(r.id)}
@@ -338,7 +396,10 @@ export function PlatformHubPage() {
                     <div style={{ display: 'flex', gap: 6 }}>
                       <button type="button" className="lx-btn lx-btn-danger" onClick={() => void runAction(() => api.platform.cancelMerchOrder(String(r.id)), 'Order cancelled')}>Cancel</button>
                       {(hasPermission('CLUB_WRITE') || hasPermission('LEAGUE_WRITE')) && (
-                        <button type="button" className="lx-btn lx-btn-gold" onClick={() => void runAction(() => api.platform.updateMerchOrderStatus(String(r.id), 'SHIPPED'), 'Marked shipped')}>Ship</button>
+                        <>
+                          <button type="button" className="lx-btn lx-btn-gold" onClick={() => void runAction(() => api.platform.updateMerchOrderStatus(String(r.id), 'SHIPPED'), 'Marked shipped')}>Ship</button>
+                          <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(() => api.platform.refundMerchOrder(String(r.id), 'Admin refund', `rfd-${String(r.id)}`), 'Order refunded')}>Refund</button>
+                        </>
                       )}
                     </div>
                   ),
@@ -353,27 +414,53 @@ export function PlatformHubPage() {
       {section === 'MEDIA' && (
         <div className="lx-grid-2">
           <div className="lx-card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <h3 style={{ margin: 0 }}>Published News ({news.length})</h3>
+            <h3 style={{ margin: 0 }}>Published News ({news.length}) • Drafts ({newsDrafts.length})</h3>
             {(hasPermission('LEAGUE_WRITE') || hasPermission('CLUB_WRITE')) && (
               <button type="button" className="lx-btn lx-btn-primary" style={{ alignSelf: 'flex-start' }} onClick={() => void runAction(() => api.platform.createNews({ title: 'Matchday Update', content: 'Official league update' }), 'Draft article created')}>Create News Draft</button>
             )}
             <DataTable
-              rows={news}
+              rows={[...newsDrafts, ...news]}
               keyExtractor={(r) => String(r.id)}
               columns={[
                 { key: 'title', header: 'Headline', render: (r) => <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(async () => { await api.platform.getNewsArticle(String(r.id)); }, 'Loaded article')}>{String(r.title)}</button> },
                 { key: 'status', header: 'Status', render: (r) => <StatusBadge status={String(r.status)} /> },
-                { key: 'pub', header: 'Publish', render: (r) => <button type="button" className="lx-btn lx-btn-gold" onClick={() => void runAction(() => api.platform.publishNewsArticle(String(r.id), true), 'Published')}>Publish</button> },
+                {
+                  key: 'pub',
+                  header: 'Actions',
+                  render: (r) => (
+                    <div style={{ display: 'flex', gap: 4 }}>
+                      <button type="button" className="lx-btn lx-btn-gold" onClick={() => void runAction(() => api.platform.publishNewsArticle(String(r.id), true), 'Published')}>Publish</button>
+                      <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(() => api.platform.archiveNewsArticle(String(r.id)), 'Archived')}>Archive</button>
+                    </div>
+                  ),
+                },
               ]}
             />
           </div>
           <div className="lx-card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <h3 style={{ margin: 0 }}>Media Assets ({assets.length}) & Streams ({streams.length})</h3>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              <input className="lx-input" style={{ maxWidth: 220 }} placeholder="Match UUID" value={matchIdInput} onChange={(e) => setMatchIdInput(e.target.value)} />
+            <h3 style={{ margin: 0 }}>Media Assets ({assets.length}) • Upcoming Streams ({upcomingStreams.length}) • Match Streams ({streams.length})</h3>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+              <input className="lx-input" style={{ maxWidth: 200 }} placeholder="Match/Club UUID" value={matchIdInput} onChange={(e) => setMatchIdInput(e.target.value)} />
+              <input type="file" onChange={(e) => setMediaFile(e.target.files?.[0] ?? null)} />
+              <button
+                type="button"
+                className="lx-btn lx-btn-primary"
+                disabled={!mediaFile || !matchIdInput}
+                onClick={() => {
+                  if (!mediaFile) return;
+                  const fd = new FormData();
+                  fd.append('file', mediaFile);
+                  fd.append('targetType', 'MATCH');
+                  fd.append('targetId', matchIdInput);
+                  fd.append('mediaType', 'IMAGE');
+                  fd.append('title', mediaFile.name);
+                  void runAction(() => api.platform.uploadMultipartMediaAsset(fd), 'Multipart media uploaded');
+                }}
+              >
+                Upload Multipart Media
+              </button>
               <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(async () => setStreams(await api.platform.getMatchStreams(matchIdInput)), 'Loaded streams')}>Get Streams</button>
-              <button type="button" className="lx-btn lx-btn-primary" onClick={() => void runAction(() => api.platform.registerLiveStream({ matchId: matchIdInput, platform: 'YOUTUBE', streamUrl: 'https://example.com/live', startsAt: new Date().toISOString() }), 'Stream registered')}>Register Stream</button>
-              <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(() => api.platform.uploadMediaAsset({ targetType: 'MATCH', targetId: matchIdInput, title: 'Highlight Clip', externalUrl: 'https://example.com/clip.mp4' }), 'Media asset saved')}>Add Asset</button>
+              <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(() => api.platform.registerLiveStream({ matchId: matchIdInput, platform: 'YOUTUBE', streamUrl: 'https://example.com/live', startsAt: new Date().toISOString() }), 'Stream registered')}>Register Stream</button>
             </div>
             <DataTable
               rows={assets}
@@ -389,33 +476,60 @@ export function PlatformHubPage() {
 
       {section === 'FINANCE' && (
         <div className="lx-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <h3 style={{ margin: 0 }}>Finance ({budgets.length} budgets • {expenses.length} expenses • {prizes.length} prizes • {salaries.length} salaries)</h3>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            <input className="lx-input" style={{ maxWidth: 220 }} placeholder="Club/Org UUID" value={clubIdInput} onChange={(e) => setClubIdInput(e.target.value)} />
-            <button type="button" className="lx-btn lx-btn-primary" onClick={() => void runAction(() => api.platform.createBudget({ organizationId: clubIdInput, fiscalYear: '2026', allocatedAmount: 500000 }), 'Budget created')}>Create Budget</button>
-            <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(() => api.platform.submitExpense({ organizationId: clubIdInput, category: 'TRAVEL', description: 'Away travel', amount: 15000 }), 'Expense submitted')}>Submit Expense</button>
-            <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(async () => { await api.platform.getFinanceSummary(clubIdInput, '2026'); await api.platform.getClubFinanceAnalytics(clubIdInput); }, 'Loaded summary')}>Club Summary</button>
-            <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(() => api.platform.createPrizeDistribution({ competitionId: clubIdInput, teamId: clubIdInput, rankPosition: 1, amount: 100000 }), 'Prize distribution created')}>Add Prize</button>
-            <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(() => api.platform.recordSalaryPayment({ organizationId: clubIdInput, recipientUserId: clubIdInput, periodLabel: '2026-12', amount: 50000 }), 'Salary recorded')}>Record Salary</button>
-          </div>
-          <DataTable
-            rows={budgets}
-            keyExtractor={(r) => String(r.id)}
-            columns={[
-              { key: 'fy', header: 'FY', render: (r) => <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(async () => { await api.platform.getBudget(String(r.id)); }, 'Loaded budget')}>{String(r.fiscal_year ?? '')}</button> },
-              { key: 'amt', header: 'Allocated', render: (r) => String(r.allocated_amount ?? 0) },
-            ]}
-          />
-          <DataTable
-            rows={expenses}
-            keyExtractor={(r) => String(r.id)}
-            columns={[
-              { key: 'cat', header: 'Category', render: (r) => String(r.category ?? '') },
-              { key: 'amt', header: 'Amount', render: (r) => String(r.amount ?? 0) },
-              { key: 'status', header: 'Status', render: (r) => <StatusBadge status={String(r.status)} /> },
-              { key: 'app', header: 'Approve', render: (r) => <button type="button" className="lx-btn lx-btn-gold" onClick={() => void runAction(() => api.platform.approveExpense(String(r.id)), 'Expense approved')}>Approve</button> },
-            ]}
-          />
+            <h3 style={{ margin: 0 }}>Finance ({budgets.length} budgets • {expenses.length} expenses • {prizes.length} prizes • {salaries.length} salaries • {ledger.length} ledger)</h3>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <input className="lx-input" style={{ maxWidth: 220 }} placeholder="Club/Org UUID" value={clubIdInput} onChange={(e) => setClubIdInput(e.target.value)} />
+              <button type="button" className="lx-btn lx-btn-primary" onClick={() => void runAction(() => api.platform.createBudget({ organizationId: clubIdInput, fiscalYear: '2026', allocatedAmount: 500000 }), 'Budget created')}>Create Budget</button>
+              <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(() => api.platform.submitExpense({ organizationId: clubIdInput, category: 'TRAVEL', description: 'Away travel', amount: 15000 }), 'Expense submitted')}>Submit Expense</button>
+              <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(async () => { await api.platform.getFinanceSummary(clubIdInput, '2026'); await api.platform.getClubFinanceAnalytics(clubIdInput); }, 'Loaded summary')}>Club Summary</button>
+              <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(() => api.platform.exportFinancialReport({ organizationId: clubIdInput || undefined, format: 'CSV' }), 'Financial report exported')}>Export CSV</button>
+              <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(() => api.platform.createPrizeDistribution({ competitionId: clubIdInput, teamId: clubIdInput, rankPosition: 1, amount: 100000 }), 'Prize distribution created')}>Add Prize</button>
+              <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(() => api.platform.recordSalaryPayment({ organizationId: clubIdInput, recipientUserId: clubIdInput, periodLabel: '2026-12', amount: 50000 }), 'Salary scheduled')}>Schedule Salary</button>
+            </div>
+            <DataTable
+              rows={budgets}
+              keyExtractor={(r) => String(r.id)}
+              columns={[
+                { key: 'fy', header: 'FY', render: (r) => <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(async () => { await api.platform.getBudget(String(r.id)); }, 'Loaded budget')}>{String(r.fiscal_year ?? '')}</button> },
+                { key: 'amt', header: 'Allocated', render: (r) => String(r.allocated_amount ?? 0) },
+              ]}
+            />
+            <DataTable
+              rows={expenses}
+              keyExtractor={(r) => String(r.id)}
+              columns={[
+                { key: 'cat', header: 'Category', render: (r) => String(r.category ?? '') },
+                { key: 'amt', header: 'Amount', render: (r) => String(r.amount ?? 0) },
+                { key: 'status', header: 'Status', render: (r) => <StatusBadge status={String(r.status)} /> },
+                {
+                  key: 'app',
+                  header: 'Actions',
+                  render: (r) => (
+                    <div style={{ display: 'flex', gap: 4 }}>
+                      <button type="button" className="lx-btn lx-btn-gold" onClick={() => void runAction(() => api.platform.approveExpense(String(r.id)), 'Expense approved')}>Approve</button>
+                      <button type="button" className="lx-btn lx-btn-danger" onClick={() => void runAction(() => api.platform.rejectExpense(String(r.id)), 'Expense rejected')}>Reject</button>
+                      <button type="button" className="lx-btn lx-btn-primary" onClick={() => void runAction(() => api.platform.payExpense(String(r.id), `exp-${String(r.id)}`), 'Expense paid')}>Pay</button>
+                    </div>
+                  ),
+                },
+              ]}
+            />
+            <DataTable
+              rows={salaries}
+              keyExtractor={(r) => String(r.id)}
+              columns={[
+                { key: 'period', header: 'Period', render: (r) => String(r.period_label ?? '') },
+                { key: 'amt', header: 'Amount', render: (r) => String(r.amount ?? 0) },
+                { key: 'status', header: 'Status', render: (r) => <StatusBadge status={String(r.status)} /> },
+                {
+                  key: 'pay',
+                  header: 'Pay',
+                  render: (r) => (
+                    <button type="button" className="lx-btn lx-btn-primary" onClick={() => void runAction(() => api.platform.paySalaryPayment(String(r.id), undefined, `sal-${String(r.id)}`), 'Salary paid')}>Pay Salary</button>
+                  ),
+                },
+              ]}
+            />
         </div>
       )}
 
@@ -428,8 +542,15 @@ export function PlatformHubPage() {
             <button type="button" className="lx-btn lx-btn-primary" onClick={() => void runAction(() => api.platform.createAcademyProgram({ clubId: clubIdInput, name: 'U19 Elite', ageGroup: 'U19' }), 'Program created')}>Add Program</button>
             <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(() => api.platform.createTrainingSession({ teamId: clubIdInput, title: 'Tactical Drill', sessionDate: new Date().toISOString() }), 'Session created')}>Add Session</button>
             <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(() => api.platform.recordFitnessTest({ athleteId: athleteIdInput, testType: 'YO_YO', metricValue: 19.5, unit: 'LEVEL' }), 'Fitness test recorded')}>Record Fitness</button>
-            <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(async () => { setFitnessHistory(await api.platform.getAthleteFitnessHistory(athleteIdInput)); await api.platform.getAthleteFitnessTrend(athleteIdInput); await api.platform.listAthleteAcademyEnrollments(athleteIdInput); }, 'Loaded athlete history')}>Athlete Fitness ({fitnessHistory.length})</button>
+            <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(() => api.platform.recordAthleteWorkload(athleteIdInput, { rpe: 7, durationMinutes: 60, distanceMeters: 5200 }), 'Workload recorded')}>Record Workload</button>
+            <button type="button" className="lx-btn lx-btn-gold" onClick={() => void runAction(async () => setReadiness(await api.platform.getAthleteReadiness(athleteIdInput)), 'Readiness calculated')}>Check Readiness</button>
+            <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(async () => { setFitnessHistory(await api.platform.getAthleteFitnessHistory(athleteIdInput)); await api.platform.getAthleteFitnessTrend(athleteIdInput); await api.platform.getAthleteWorkload(athleteIdInput); await api.platform.listAthleteAcademyEnrollments(athleteIdInput); }, 'Loaded athlete history')}>Athlete Fitness ({fitnessHistory.length})</button>
           </div>
+          {readiness && (
+            <div className="lx-muted" style={{ fontSize: 12 }}>
+              Readiness: <strong>{String(readiness.readinessScore)}</strong> ({String(readiness.readinessStatus)}) • ACWR: {String(readiness.acuteChronicWorkloadRatio)}
+            </div>
+          )}
           <DataTable
             rows={programs}
             keyExtractor={(r) => String(r.id)}
@@ -476,7 +597,7 @@ export function PlatformHubPage() {
 
       {section === 'LOGISTICS' && (
         <div className="lx-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <h3 style={{ margin: 0 }}>Equipment ({equipment.length}, Maint: {maintenance.length}) & Travel ({travelPlans.length})</h3>
+          <h3 style={{ margin: 0 }}>Equipment ({equipment.length}, Low Stock: {lowStockEquipment.length}, Maint: {maintenance.length}) & Travel ({travelPlans.length})</h3>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             <input className="lx-input" style={{ maxWidth: 200 }} placeholder="Org/Team UUID" value={clubIdInput} onChange={(e) => setClubIdInput(e.target.value)} />
             <button type="button" className="lx-btn lx-btn-primary" onClick={() => void runAction(() => api.platform.addEquipmentItem({ organizationId: clubIdInput, name: 'Match Balls', category: 'BALLS', quantity: 20 }), 'Equipment added')}>Add Equipment</button>
@@ -486,7 +607,7 @@ export function PlatformHubPage() {
             rows={equipment}
             keyExtractor={(r) => String(r.id)}
             columns={[
-              { key: 'name', header: 'Item', render: (r) => <strong>{String(r.name)}</strong> },
+              { key: 'name', header: 'Item', render: (r) => <strong>{String(r.name)} ({String(r.quantity ?? 0)})</strong> },
               {
                 key: 'act',
                 header: 'Actions',
@@ -494,7 +615,7 @@ export function PlatformHubPage() {
                   <div style={{ display: 'flex', gap: 6 }}>
                     <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(() => api.platform.assignEquipment({ itemId: String(r.id), assignedToType: 'TEAM', assignedToId: clubIdInput || String(r.organization_id), quantity: 1 }), 'Assigned')}>Assign</button>
                     <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(() => api.platform.logEquipmentMaintenance({ itemId: String(r.id), scheduledDate: new Date().toISOString().slice(0, 10) }), 'Maintenance logged')}>Log Maint</button>
-                    <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(() => api.platform.returnEquipment(String(r.id)), 'Returned')}>Return</button>
+                    <button type="button" className="lx-btn lx-btn-danger" onClick={() => void runAction(() => api.platform.retireEquipmentItem(String(r.id)), 'Equipment retired')}>Retire</button>
                   </div>
                 ),
               },
@@ -510,9 +631,10 @@ export function PlatformHubPage() {
                 header: 'Actions',
                 render: (r) => (
                   <div style={{ display: 'flex', gap: 6 }}>
-                    <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(() => api.platform.bookAccommodation(String(r.id), { hotelName: 'Team Hotel', checkIn: '2026-12-20', checkOut: '2026-12-22' }), 'Hotel booked')}>Book Hotel</button>
-                    <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(() => api.platform.bookTransport(String(r.id), { mode: 'FLIGHT', departureAt: new Date().toISOString() }), 'Transport booked')}>Book Transport</button>
-                    <button type="button" className="lx-btn lx-btn-gold" onClick={() => void runAction(async () => setItinerary(await api.platform.getTravelItinerary(String(r.id))), 'Loaded itinerary')}>Itinerary</button>
+                    <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(() => api.platform.bookAccommodation(String(r.id), { hotelName: 'Team Hotel', checkIn: '2026-12-20', checkOut: '2026-12-22', costAmount: 12000 }), 'Hotel booked')}>Book Hotel</button>
+                    <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(() => api.platform.bookTransport(String(r.id), { mode: 'FLIGHT', departureAt: new Date().toISOString(), costAmount: 8000 }), 'Transport booked')}>Book Transport</button>
+                    <button type="button" className="lx-btn lx-btn-gold" onClick={() => void runAction(async () => { const it = await api.platform.getTravelItinerary(String(r.id)); const cost = await api.platform.getTravelPlanCost(String(r.id)); setItinerary({ ...it, cost }); }, 'Loaded itinerary & cost')}>Itinerary & Cost</button>
+                    <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(() => api.platform.updateTravelPlanStatus(String(r.id), 'APPROVED'), 'Travel approved')}>Approve</button>
                   </div>
                 ),
               },
@@ -531,8 +653,10 @@ export function PlatformHubPage() {
             <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(() => api.platform.createVolunteerShift({ matchId: clubIdInput, roleName: 'GATE', startsAt: new Date().toISOString(), endsAt: new Date(Date.now() + 7200000).toISOString() }), 'Shift created')}>Add Shift</button>
             <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(() => api.platform.assignVolunteerShift(clubIdInput, clubIdInput), 'Volunteer assigned')}>Assign Shift</button>
             <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(() => api.platform.checkInVolunteerShift(clubIdInput, clubIdInput), 'Checked in')}>Check In</button>
+            <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(() => api.platform.checkOutVolunteerShift(clubIdInput, clubIdInput), 'Checked out')}>Check Out</button>
+            <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(() => api.platform.getVolunteerHours(clubIdInput), 'Loaded volunteer hours')}>Volunteer Hours</button>
             <button type="button" className="lx-btn lx-btn-gold" onClick={() => void runAction(() => api.platform.submitRefereeEvaluation(clubIdInput, { matchId: clubIdInput, overallScore: 8.5, feedback: 'Consistent officiating' }), 'Evaluation submitted')}>Evaluate Referee</button>
-            <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(async () => { await api.platform.listRefereeEvaluations(clubIdInput); setRefStats(await api.platform.getRefereeStats(clubIdInput)); }, 'Loaded referee stats')}>Referee Stats</button>
+            <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(async () => { await api.platform.listRefereeEvaluations(clubIdInput); await api.platform.getRefereeTrend(clubIdInput); setRefStats(await api.platform.getRefereeStats(clubIdInput)); }, 'Loaded referee stats & trend')}>Referee Stats & Trend</button>
           </div>
           {refStats && <div className="lx-muted" style={{ fontSize: 12 }}>Avg Score: {String(refStats.avg_score ?? 0)}</div>}
         </div>
@@ -546,7 +670,10 @@ export function PlatformHubPage() {
             <button type="button" className="lx-btn lx-btn-primary" onClick={() => void runAction(() => api.platform.createFantasyLeague({ competitionId: fantasyLeagueIdInput, name: 'Premier Fantasy' }), 'Fantasy league created')}>Create League</button>
             <button type="button" className="lx-btn lx-btn-gold" onClick={() => void runAction(() => api.platform.joinFantasyLeague(fantasyLeagueIdInput, 'My Fantasy XI'), 'Joined fantasy league')}>Join League</button>
             <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(async () => setFantasyLeaderboard(await api.platform.getFantasyLeaderboard(fantasyLeagueIdInput)), 'Loaded leaderboard')}>Leaderboard ({fantasyLeaderboard.length})</button>
+            <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(async () => setFantasySquad(await api.platform.getFantasySquad(fantasyLeagueIdInput)), 'Loaded fantasy squad')}>Load Squad</button>
+            <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(() => api.platform.scoreFantasyMatch(fantasyLeagueIdInput, matchIdInput), 'Scored fantasy match')}>Score Match</button>
           </div>
+          {fantasySquad && <div className="lx-muted" style={{ fontSize: 12 }}>Remaining Budget: {String(fantasySquad.remainingBudget ?? 0)}</div>}
         </div>
       )}
 
@@ -617,10 +744,14 @@ export function PlatformHubPage() {
             <button type="button" className="lx-btn lx-btn-primary" onClick={() => void runAction(() => api.platform.updateMyUserProfile({ bio: bioInput, preferredLanguage: langInput }), 'Profile updated')}>Save Profile</button>
             <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(() => { const next = !twoFactorEnabled; setTwoFactorEnabled(next); return api.platform.updateMyUserSecurity({ twoFactorEnabled: next }); }, '2FA preference updated')}>Toggle 2FA ({twoFactorEnabled ? 'ON' : 'OFF'})</button>
           </div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <input type="file" onChange={(e) => setAvatarFile(e.target.files?.[0] ?? null)} />
+            <button type="button" className="lx-btn lx-btn-outline" disabled={!avatarFile} onClick={() => avatarFile && void runAction(() => api.platform.uploadMyAvatar(avatarFile), 'Avatar uploaded')}>Upload Avatar</button>
             <input className="lx-input" style={{ maxWidth: 220 }} placeholder="Athlete UUID" value={athleteIdInput} onChange={(e) => setAthleteIdInput(e.target.value)} />
+            <input className="lx-input" style={{ maxWidth: 160 }} placeholder="Emergency Phone" value={emergencyPhone} onChange={(e) => setEmergencyPhone(e.target.value)} />
             <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(() => api.platform.updateAthletePhysical(athleteIdInput, { heightCm: 180, weightKg: 75, dominantSide: 'RIGHT' }), 'Physical profile updated')}>Update Athlete Physical</button>
             <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(() => api.platform.updateAthleteIdentity(athleteIdInput, { nationality: 'IN' }), 'Identity updated')}>Update Athlete Identity</button>
+            <button type="button" className="lx-btn lx-btn-outline" onClick={() => void runAction(() => api.platform.updateAthleteEmergencyContact(athleteIdInput, { emergencyContactName: 'Primary Contact', emergencyContactPhone: emergencyPhone || '+910000000000' }), 'Emergency contact updated')}>Save Emergency Contact</button>
           </div>
         </div>
       )}

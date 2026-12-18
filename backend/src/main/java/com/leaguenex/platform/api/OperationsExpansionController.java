@@ -2,6 +2,7 @@ package com.leaguenex.platform.api;
 
 import com.leaguenex.common.api.ApiResponse;
 import com.leaguenex.identity.application.ScopedAccessService;
+import com.leaguenex.platform.application.BatchTwoThreePlatformService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.math.BigDecimal;
 import java.sql.Date;
@@ -16,12 +17,15 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -31,10 +35,15 @@ public class OperationsExpansionController {
 
     private final JdbcTemplate jdbcTemplate;
     private final ScopedAccessService scopedAccessService;
+    private final BatchTwoThreePlatformService batchService;
 
-    public OperationsExpansionController(JdbcTemplate jdbcTemplate, ScopedAccessService scopedAccessService) {
+    public OperationsExpansionController(
+            JdbcTemplate jdbcTemplate,
+            ScopedAccessService scopedAccessService,
+            BatchTwoThreePlatformService batchService) {
         this.jdbcTemplate = jdbcTemplate;
         this.scopedAccessService = scopedAccessService;
+        this.batchService = batchService;
     }
 
     // ── Youth Academy (/api/v1/academy) ─────────────────────────────────────
@@ -92,6 +101,56 @@ public class OperationsExpansionController {
                 "SELECT * FROM academy_enrollments WHERE program_id = ?", programId)));
     }
 
+    @PutMapping("/academy/programs/{programId}")
+    @PreAuthorize("hasAuthority('CLUB_WRITE')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> updateAcademyProgram(
+            @PathVariable UUID programId, @RequestBody Map<String, Object> body) {
+        return ResponseEntity.ok(ApiResponse.ok(batchService.updateAcademyProgram(programId, body)));
+    }
+
+    @PatchMapping("/academy/programs/{programId}/archive")
+    @PreAuthorize("hasAuthority('CLUB_WRITE')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> archiveAcademyProgram(@PathVariable UUID programId) {
+        return ResponseEntity.ok(ApiResponse.ok(batchService.archiveAcademyProgram(programId)));
+    }
+
+    @GetMapping("/academy/programs/{programId}/coaches")
+    @PreAuthorize("hasAuthority('CLUB_READ') or hasAuthority('TEAM_READ')")
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> listAcademyCoaches(@PathVariable UUID programId) {
+        return ResponseEntity.ok(ApiResponse.ok(batchService.listAcademyCoaches(programId)));
+    }
+
+    @DeleteMapping("/academy/programs/{programId}/coaches/{userId}")
+    @PreAuthorize("hasAuthority('CLUB_WRITE')")
+    public ResponseEntity<ApiResponse<Void>> removeAcademyCoach(
+            @PathVariable UUID programId, @PathVariable UUID userId) {
+        batchService.removeAcademyCoach(programId, userId);
+        return ResponseEntity.ok(ApiResponse.ok(null));
+    }
+
+    @PatchMapping("/academy/enrollments/{enrollmentId}/status")
+    @PreAuthorize("hasAuthority('CLUB_WRITE')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> transitionEnrollmentStatus(
+            @PathVariable UUID enrollmentId, @RequestBody Map<String, String> body) {
+        return ResponseEntity.ok(ApiResponse.ok(
+                batchService.transitionEnrollmentStatus(enrollmentId, body.get("status"))));
+    }
+
+    @PostMapping("/academy/enrollments/{enrollmentId}/evaluations")
+    @PreAuthorize("hasAuthority('CLUB_WRITE') or hasAuthority('TEAM_WRITE')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> createEnrollmentEvaluation(
+            Authentication auth, @PathVariable UUID enrollmentId, @RequestBody Map<String, Object> body) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.ok(batchService.createEnrollmentEvaluation(auth, enrollmentId, body)));
+    }
+
+    @GetMapping("/academy/enrollments/{enrollmentId}/evaluations")
+    @PreAuthorize("hasAuthority('ATHLETE_READ') or hasAuthority('CLUB_READ') or hasAuthority('TEAM_READ')")
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> listEnrollmentEvaluations(
+            @PathVariable UUID enrollmentId) {
+        return ResponseEntity.ok(ApiResponse.ok(batchService.listEnrollmentEvaluations(enrollmentId)));
+    }
+
     // ── Training & Fitness (/api/v1/training, /api/v1/fitness) ──────────────
 
     @PostMapping("/training/sessions")
@@ -137,6 +196,39 @@ public class OperationsExpansionController {
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getTrainingAttendance(@PathVariable UUID sessionId) {
         return ResponseEntity.ok(ApiResponse.ok(jdbcTemplate.queryForList(
                 "SELECT * FROM training_attendance WHERE session_id = ?", sessionId)));
+    }
+
+    @PutMapping("/training/sessions/{sessionId}")
+    @PreAuthorize("hasAuthority('TEAM_WRITE')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> updateTrainingSession(
+            @PathVariable UUID sessionId, @RequestBody Map<String, Object> body) {
+        return ResponseEntity.ok(ApiResponse.ok(batchService.updateTrainingSession(sessionId, body)));
+    }
+
+    @PatchMapping("/training/sessions/{sessionId}/cancel")
+    @PreAuthorize("hasAuthority('TEAM_WRITE')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> cancelTrainingSession(@PathVariable UUID sessionId) {
+        return ResponseEntity.ok(ApiResponse.ok(batchService.cancelTrainingSession(sessionId)));
+    }
+
+    @PostMapping("/training/athletes/{athleteId}/workload")
+    @PreAuthorize("hasAuthority('TEAM_WRITE') or hasAuthority('ATHLETE_WRITE')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> recordWorkload(
+            Authentication auth, @PathVariable UUID athleteId, @RequestBody Map<String, Object> body) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.ok(batchService.recordWorkload(auth, athleteId, body)));
+    }
+
+    @GetMapping("/training/athletes/{athleteId}/workload")
+    @PreAuthorize("hasAuthority('TEAM_READ') or hasAuthority('ATHLETE_READ')")
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getAthleteWorkloads(@PathVariable UUID athleteId) {
+        return ResponseEntity.ok(ApiResponse.ok(batchService.getAthleteWorkloads(athleteId)));
+    }
+
+    @GetMapping("/training/athletes/{athleteId}/readiness")
+    @PreAuthorize("hasAuthority('TEAM_READ') or hasAuthority('ATHLETE_READ')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getAthleteReadiness(@PathVariable UUID athleteId) {
+        return ResponseEntity.ok(ApiResponse.ok(batchService.calculateAthleteReadiness(athleteId)));
     }
 
     @PostMapping("/fitness/tests")
@@ -189,26 +281,35 @@ public class OperationsExpansionController {
         return ResponseEntity.ok(ApiResponse.ok(jdbcTemplate.queryForList("SELECT * FROM equipment_items ORDER BY created_at DESC")));
     }
 
+    @GetMapping("/equipment/items/low-stock")
+    @PreAuthorize("hasAuthority('CLUB_READ') or hasAuthority('TEAM_READ')")
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> listLowStockEquipment(
+            @RequestParam(defaultValue = "5") int threshold) {
+        return ResponseEntity.ok(ApiResponse.ok(batchService.listLowStockEquipment(threshold)));
+    }
+
     @PostMapping("/equipment/assignments")
     @PreAuthorize("hasAuthority('CLUB_WRITE') or hasAuthority('TEAM_WRITE')")
-    @Transactional
     public ResponseEntity<ApiResponse<Map<String, Object>>> assignEquipment(@RequestBody Map<String, Object> body) {
-        Map<String, Object> row = jdbcTemplate.queryForMap(
-                "INSERT INTO equipment_assignments (item_id, assigned_to_type, assigned_to_id, quantity) VALUES (?, ?, ?, ?) RETURNING *",
-                UUID.fromString(String.valueOf(body.get("itemId"))),
-                String.valueOf(body.get("assignedToType")).toUpperCase(),
-                UUID.fromString(String.valueOf(body.get("assignedToId"))),
-                ((Number) body.getOrDefault("quantity", 1)).intValue());
-        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(row));
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(batchService.assignEquipmentWithStock(body)));
     }
 
     @PatchMapping("/equipment/assignments/{id}/return")
     @PreAuthorize("hasAuthority('CLUB_WRITE') or hasAuthority('TEAM_WRITE')")
-    @Transactional
     public ResponseEntity<ApiResponse<Map<String, Object>>> returnEquipment(@PathVariable UUID id) {
-        Map<String, Object> row = jdbcTemplate.queryForMap(
-                "UPDATE equipment_assignments SET returned_at = now() WHERE id = ? RETURNING *", id);
-        return ResponseEntity.ok(ApiResponse.ok(row));
+        return ResponseEntity.ok(ApiResponse.ok(batchService.returnEquipmentWithStock(id)));
+    }
+
+    @PatchMapping("/equipment/maintenance/{maintenanceId}/complete")
+    @PreAuthorize("hasAuthority('CLUB_WRITE') or hasAuthority('TEAM_WRITE')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> completeMaintenance(@PathVariable UUID maintenanceId) {
+        return ResponseEntity.ok(ApiResponse.ok(batchService.completeMaintenance(maintenanceId)));
+    }
+
+    @PatchMapping("/equipment/items/{itemId}/retire")
+    @PreAuthorize("hasAuthority('CLUB_WRITE') or hasAuthority('TEAM_WRITE')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> retireEquipmentItem(@PathVariable UUID itemId) {
+        return ResponseEntity.ok(ApiResponse.ok(batchService.retireEquipmentItem(itemId)));
     }
 
     @PostMapping("/equipment/maintenance")
@@ -283,6 +384,26 @@ public class OperationsExpansionController {
         return ResponseEntity.ok(ApiResponse.ok(Map.of("plan", plan, "accommodation", hotels, "transport", transport)));
     }
 
+    @GetMapping("/travel/plans/{planId}/cost")
+    @PreAuthorize("hasAuthority('TEAM_READ') or hasAuthority('CLUB_READ')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getTravelCost(@PathVariable UUID planId) {
+        return ResponseEntity.ok(ApiResponse.ok(batchService.getTravelCost(planId)));
+    }
+
+    @PutMapping("/travel/plans/{planId}")
+    @PreAuthorize("hasAuthority('TEAM_WRITE') or hasAuthority('CLUB_WRITE')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> updateTravelPlan(
+            @PathVariable UUID planId, @RequestBody Map<String, Object> body) {
+        return ResponseEntity.ok(ApiResponse.ok(batchService.updateTravelPlan(planId, body)));
+    }
+
+    @PatchMapping("/travel/plans/{planId}/status")
+    @PreAuthorize("hasAuthority('TEAM_WRITE') or hasAuthority('CLUB_WRITE')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> updateTravelPlanStatus(
+            @PathVariable UUID planId, @RequestBody Map<String, String> body) {
+        return ResponseEntity.ok(ApiResponse.ok(batchService.updateTravelPlanStatus(planId, body.get("status"))));
+    }
+
     // ── Volunteers (/api/v1/volunteers) ─────────────────────────────────────
 
     @PostMapping("/volunteers")
@@ -333,11 +454,42 @@ public class OperationsExpansionController {
     @Transactional
     public ResponseEntity<ApiResponse<Map<String, Object>>> volunteerCheckIn(
             @PathVariable UUID shiftId, @RequestBody Map<String, Object> body) {
+        String status = String.valueOf(body.getOrDefault("attendanceStatus", "CHECKED_IN")).toUpperCase();
         Map<String, Object> row = jdbcTemplate.queryForMap(
-                "UPDATE volunteer_assignments SET attendance_status = ? WHERE shift_id = ? AND volunteer_id = ? RETURNING *",
-                String.valueOf(body.getOrDefault("attendanceStatus", "CHECKED_IN")).toUpperCase(),
-                shiftId, UUID.fromString(String.valueOf(body.get("volunteerId"))));
+                "UPDATE volunteer_assignments SET attendance_status = ?, checked_in_at = CASE WHEN ? = 'CHECKED_IN' THEN COALESCE(checked_in_at, now()) ELSE checked_in_at END WHERE shift_id = ? AND volunteer_id = ? RETURNING *",
+                status, status, shiftId, UUID.fromString(String.valueOf(body.get("volunteerId"))));
         return ResponseEntity.ok(ApiResponse.ok(row));
+    }
+
+    @PatchMapping("/volunteers/shifts/{shiftId}/check-out")
+    @PreAuthorize("hasAuthority('COMPETITION_MANAGE') or hasAuthority('MATCH_WRITE')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> volunteerCheckOut(
+            @PathVariable UUID shiftId, @RequestBody Map<String, Object> body) {
+        UUID volunteerId = UUID.fromString(String.valueOf(body.get("volunteerId")));
+        BigDecimal explicitHours = body.get("hoursWorked") != null
+                ? new BigDecimal(String.valueOf(body.get("hoursWorked"))) : null;
+        return ResponseEntity.ok(ApiResponse.ok(batchService.checkOutVolunteerShift(shiftId, volunteerId, explicitHours)));
+    }
+
+    @DeleteMapping("/volunteers/shifts/{shiftId}/assign/{volunteerId}")
+    @PreAuthorize("hasAuthority('COMPETITION_MANAGE')")
+    public ResponseEntity<ApiResponse<Void>> removeVolunteerShiftAssignment(
+            @PathVariable UUID shiftId, @PathVariable UUID volunteerId) {
+        batchService.removeVolunteerShiftAssignment(shiftId, volunteerId);
+        return ResponseEntity.ok(ApiResponse.ok(null));
+    }
+
+    @GetMapping("/volunteers/{volunteerId}/hours")
+    @PreAuthorize("hasAuthority('COMPETITION_MANAGE') or hasAuthority('LEAGUE_READ')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getVolunteerHours(@PathVariable UUID volunteerId) {
+        return ResponseEntity.ok(ApiResponse.ok(batchService.getVolunteerHours(volunteerId)));
+    }
+
+    @PatchMapping("/volunteers/{volunteerId}/status")
+    @PreAuthorize("hasAuthority('COMPETITION_MANAGE') or hasAuthority('LEAGUE_WRITE')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> updateVolunteerStatus(
+            @PathVariable UUID volunteerId, @RequestBody Map<String, String> body) {
+        return ResponseEntity.ok(ApiResponse.ok(batchService.updateVolunteerStatus(volunteerId, body.get("status"))));
     }
 
     // ── Referee Performance (/api/v1/referees) ──────────────────────────────
@@ -377,6 +529,19 @@ public class OperationsExpansionController {
                 "SELECT referee_user_id, COUNT(*) AS matches_evaluated, AVG(overall_score) AS avg_score FROM referee_evaluations GROUP BY referee_user_id ORDER BY avg_score DESC")));
     }
 
+    @GetMapping("/referees/{refereeId}/trend")
+    @PreAuthorize("hasAuthority('MATCH_READ')")
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getRefereeTrend(@PathVariable UUID refereeId) {
+        return ResponseEntity.ok(ApiResponse.ok(batchService.getRefereeTrend(refereeId)));
+    }
+
+    @PutMapping("/referees/evaluations/{evaluationId}")
+    @PreAuthorize("hasAuthority('MATCH_WRITE') or hasAuthority('COMPETITION_MANAGE')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> updateRefereeEvaluation(
+            @PathVariable UUID evaluationId, @RequestBody Map<String, Object> body) {
+        return ResponseEntity.ok(ApiResponse.ok(batchService.updateRefereeEvaluation(evaluationId, body)));
+    }
+
     // ── Fantasy Sports (/api/v1/fantasy) ────────────────────────────────────
 
     @PostMapping("/fantasy/leagues")
@@ -406,5 +571,41 @@ public class OperationsExpansionController {
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getFantasyLeaderboard(@PathVariable UUID leagueId) {
         return ResponseEntity.ok(ApiResponse.ok(jdbcTemplate.queryForList(
                 "SELECT * FROM fantasy_leaderboards WHERE fantasy_league_id = ? ORDER BY rank_position ASC", leagueId)));
+    }
+
+    @GetMapping("/fantasy/teams/{teamId}/squad")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getFantasySquad(@PathVariable UUID teamId) {
+        return ResponseEntity.ok(ApiResponse.ok(batchService.getFantasySquad(teamId)));
+    }
+
+    @PostMapping("/fantasy/teams/{teamId}/players")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> addFantasyPlayer(
+            Authentication auth, @PathVariable UUID teamId, @RequestBody Map<String, Object> body) {
+        UUID athleteId = UUID.fromString(String.valueOf(body.get("athleteId")));
+        BigDecimal price = body.get("purchasePrice") != null
+                ? new BigDecimal(String.valueOf(body.get("purchasePrice"))) : BigDecimal.TEN;
+        boolean captain = Boolean.TRUE.equals(body.get("isCaptain"));
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.ok(batchService.addFantasyPlayer(auth, teamId, athleteId, price, captain)));
+    }
+
+    @DeleteMapping("/fantasy/teams/{teamId}/players/{athleteId}")
+    public ResponseEntity<ApiResponse<Void>> removeFantasyPlayer(
+            Authentication auth, @PathVariable UUID teamId, @PathVariable UUID athleteId) {
+        batchService.removeFantasyPlayer(auth, teamId, athleteId);
+        return ResponseEntity.ok(ApiResponse.ok(null));
+    }
+
+    @PatchMapping("/fantasy/teams/{teamId}/captain/{athleteId}")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> setFantasyCaptain(
+            Authentication auth, @PathVariable UUID teamId, @PathVariable UUID athleteId) {
+        return ResponseEntity.ok(ApiResponse.ok(batchService.setFantasyCaptain(auth, teamId, athleteId)));
+    }
+
+    @PostMapping("/fantasy/leagues/{leagueId}/score-match/{matchId}")
+    @PreAuthorize("hasAuthority('COMPETITION_MANAGE') or hasAuthority('LEAGUE_WRITE')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> scoreFantasyMatch(
+            @PathVariable UUID leagueId, @PathVariable UUID matchId) {
+        return ResponseEntity.ok(ApiResponse.ok(batchService.scoreFantasyLeagueMatch(leagueId, matchId)));
     }
 }

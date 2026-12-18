@@ -2,10 +2,12 @@ package com.leaguenex.platform.api;
 
 import com.leaguenex.common.api.ApiResponse;
 import com.leaguenex.identity.application.ScopedAccessService;
+import com.leaguenex.platform.application.BatchTwoThreePlatformService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.math.BigDecimal;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -14,9 +16,13 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/api/v1")
@@ -25,10 +31,15 @@ public class CrossCuttingEnrichmentController {
 
     private final JdbcTemplate jdbcTemplate;
     private final ScopedAccessService scopedAccessService;
+    private final BatchTwoThreePlatformService batchService;
 
-    public CrossCuttingEnrichmentController(JdbcTemplate jdbcTemplate, ScopedAccessService scopedAccessService) {
+    public CrossCuttingEnrichmentController(
+            JdbcTemplate jdbcTemplate,
+            ScopedAccessService scopedAccessService,
+            BatchTwoThreePlatformService batchService) {
         this.jdbcTemplate = jdbcTemplate;
         this.scopedAccessService = scopedAccessService;
+        this.batchService = batchService;
     }
 
     @GetMapping("/users/me/profile")
@@ -56,6 +67,14 @@ public class CrossCuttingEnrichmentController {
                 """,
                 body.get("bio"), body.get("avatarUrl"), body.get("preferredLanguage"), userId);
         return ResponseEntity.ok(ApiResponse.ok(row));
+    }
+
+    @PostMapping(value = "/users/me/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApiResponse<Map<String, Object>>> uploadMyAvatar(
+            Authentication auth,
+            @RequestPart("file") MultipartFile file,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        return ResponseEntity.ok(ApiResponse.ok(batchService.uploadMyAvatar(auth, file, idempotencyKey)));
     }
 
     @PatchMapping("/users/me/security")
@@ -144,6 +163,14 @@ public class CrossCuttingEnrichmentController {
                 body.get("nationality"), body.get("passportNumber"),
                 body.get("emergencyContactName"), body.get("emergencyContactPhone"), athleteId);
         return ResponseEntity.ok(ApiResponse.ok(row));
+    }
+
+    @PatchMapping("/athletes/{athleteId}/emergency-contact")
+    @PreAuthorize("hasAuthority('ATHLETE_WRITE')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> updateAthleteEmergencyContact(
+            Authentication auth, @PathVariable UUID athleteId, @RequestBody Map<String, Object> body) {
+        return ResponseEntity.ok(ApiResponse.ok(
+                batchService.updateAthleteEmergencyContact(auth, athleteId, body)));
     }
 
     @GetMapping("/analytics/fan/engagement")

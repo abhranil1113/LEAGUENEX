@@ -17,6 +17,73 @@ from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, precisio
 from xgboost import XGBClassifier
 
 
+def build_chronological_features(rows):
+    """Build strictly pre-match rolling features with 3-class target: 0=AWAY_WIN, 1=DRAW, 2=HOME_WIN."""
+    team_stats = {}
+    X_list, y_list = [], []
+    for _match_id, home_id, away_id, h_score, a_score, _ in rows:
+        hs = team_stats.get(home_id, {"played": 0, "wins": 0, "draws": 0, "gd": 0})
+        aws = team_stats.get(away_id, {"played": 0, "wins": 0, "draws": 0, "gd": 0})
+
+        h_wr = hs["wins"] / hs["played"] if hs["played"] > 0 else 0.33
+        a_wr = aws["wins"] / aws["played"] if aws["played"] > 0 else 0.33
+        h_dr = hs["draws"] / hs["played"] if hs["played"] > 0 else 0.33
+        a_dr = aws["draws"] / aws["played"] if aws["played"] > 0 else 0.33
+        h_avg_gd = hs["gd"] / hs["played"] if hs["played"] > 0 else 0.0
+        a_avg_gd = aws["gd"] / aws["played"] if aws["played"] > 0 else 0.0
+
+        # Strictly pre-match features
+        X_list.append([h_wr, a_wr, h_dr, a_dr, h_avg_gd, a_avg_gd, hs["played"], aws["played"]])
+        if h_score > a_score:
+            y_list.append(2)  # HOME_WIN
+        elif h_score == a_score:
+            y_list.append(1)  # DRAW
+        else:
+            y_list.append(0)  # AWAY_WIN
+
+        # Update rolling stats AFTER recording pre-match features (no target leakage)
+        hs["played"] += 1
+        aws["played"] += 1
+        hs["gd"] += (h_score - a_score)
+        aws["gd"] += (a_score - h_score)
+        if h_score > a_score:
+            hs["wins"] += 1
+        elif a_score > h_score:
+            aws["wins"] += 1
+        else:
+            hs["draws"] += 1
+            aws["draws"] += 1
+        team_stats[home_id] = hs
+        team_stats[away_id] = aws
+
+    return np.array(X_list, dtype=float), np.array(y_list, dtype=int)
+
+
+def evaluate_models_chronologically(X, y):
+    split_idx = int(len(X) * 0.75)
+    X_train, X_test = X[:split_idx], X[split_idx:]
+    y_train, y_test = y[:split_idx], y[split_idx:]
+
+    models = {
+        "XGBOOST": XGBClassifier(n_estimators=100, max_depth=4, learning_rate=0.08, eval_metric="mlogloss", random_state=42),
+        "RANDOM_FOREST": RandomForestClassifier(n_estimators=150, max_depth=6, random_state=42),
+    }
+
+    results = {}
+    for name, model in models.items():
+        model.fit(X_train, y_train)
+        preds = model.predict(X_test)
+        results[name] = {
+            "precision": float(precision_score(y_test, preds, average="weighted", zero_division=0)),
+            "recall": float(recall_score(y_test, preds, average="weighted", zero_division=0)),
+            "f1": float(f1_score(y_test, preds, average="weighted", zero_division=0)),
+            "accuracy": float(accuracy_score(y_test, preds)),
+            "cm": confusion_matrix(y_test, preds, labels=[0, 1, 2]).tolist(),
+        }
+    champion = "XGBOOST" if results["XGBOOST"]["f1"] >= results["RANDOM_FOREST"]["f1"] else "RANDOM_FOREST"
+    return results, champion
+
+
 def run_pipeline():
     db_url = os.environ["DATABASE_URL"]
     conn = psycopg2.connect(db_url)
@@ -39,60 +106,10 @@ def run_pipeline():
         conn.close()
         return
 
-    team_stats = {}
-    X_list, y_list = [], []
-    for match_id, home_id, away_id, h_score, a_score, _ in rows:
-        hs = team_stats.get(home_id, {"played": 0, "wins": 0, "gd": 0})
-        aws = team_stats.get(away_id, {"played": 0, "wins": 0, "gd": 0})
-
-        h_wr = hs["wins"] / hs["played"] if hs["played"] > 0 else 0.5
-        a_wr = aws["wins"] / aws["played"] if aws["played"] > 0 else 0.5
-        h_avg_gd = hs["gd"] / hs["played"] if hs["played"] > 0 else 0.0
-        a_avg_gd = aws["gd"] / aws["played"] if aws["played"] > 0 else 0.0
-
-        # Strictly pre-match features
-        X_list.append([h_wr, a_wr, h_avg_gd, a_avg_gd, hs["played"], aws["played"]])
-        y_list.append(1 if h_score > a_score else 0)
-
-        # Update rolling stats AFTER recording pre-match features
-        hs["played"] += 1
-        aws["played"] += 1
-        hs["gd"] += (h_score - a_score)
-        aws["gd"] += (a_score - h_score)
-        if h_score > a_score:
-            hs["wins"] += 1
-        elif a_score > h_score:
-            aws["wins"] += 1
-        team_stats[home_id] = hs
-        team_stats[away_id] = aws
-
-    X = np.array(X_list, dtype=float)
-    y = np.array(y_list, dtype=int)
-
-    # Chronological 75% / 25% train-test split (no random shuffling)
-    split_idx = int(len(X) * 0.75)
-    X_train, X_test = X[:split_idx], X[split_idx:]
-    y_train, y_test = y[:split_idx], y[split_idx:]
-
-    models = {
-        "XGBOOST": XGBClassifier(n_estimators=100, max_depth=4, learning_rate=0.08, eval_metric="logloss", random_state=42),
-        "RANDOM_FOREST": RandomForestClassifier(n_estimators=150, max_depth=6, random_state=42),
-    }
+    X, y = build_chronological_features(rows)
+    results, champion = evaluate_models_chronologically(X, y)
 
     os.makedirs("backend/uploads/ml-charts", exist_ok=True)
-    results = {}
-    for name, model in models.items():
-        model.fit(X_train, y_train)
-        preds = model.predict(X_test)
-        results[name] = {
-            "precision": float(precision_score(y_test, preds, zero_division=0)),
-            "recall": float(recall_score(y_test, preds, zero_division=0)),
-            "f1": float(f1_score(y_test, preds, zero_division=0)),
-            "accuracy": float(accuracy_score(y_test, preds)),
-            "cm": confusion_matrix(y_test, preds).tolist(),
-        }
-
-    champion = "XGBOOST" if results["XGBOOST"]["f1"] >= results["RANDOM_FOREST"]["f1"] else "RANDOM_FOREST"
 
     fig, axes = plt.subplots(1, 2, figsize=(12, 5))
     sns.barplot(
