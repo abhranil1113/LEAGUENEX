@@ -11,6 +11,7 @@ import java.util.UUID;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/api/v1")
@@ -32,6 +33,15 @@ public class SponsorAdController {
     @PreAuthorize("hasRole('LEAGUE_ADMIN')")
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> listAds(@PathVariable UUID leagueId) {
         return ResponseEntity.ok(ApiResponse.ok(service.listLeagueAdvertisements(leagueId)));
+    }
+
+    @PostMapping("/league-admin/leagues/{leagueId}/advertisements/upload")
+    @PreAuthorize("hasRole('LEAGUE_ADMIN')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> uploadAd(
+            @PathVariable UUID leagueId,
+            @RequestParam(required = false) String title,
+            @RequestParam("file") MultipartFile file) {
+        return ResponseEntity.ok(ApiResponse.ok(service.uploadAdvertisementImage(leagueId, title, file)));
     }
 
     @PostMapping("/league-admin/leagues/{leagueId}/advertisements")

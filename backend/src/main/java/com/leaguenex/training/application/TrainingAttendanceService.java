@@ -168,13 +168,15 @@ public class TrainingAttendanceService {
     public Map<String, Object> getAthleteAttendanceSummary(UUID athleteId) {
         Map<String, Object> counts = jdbcTemplate.queryForMap("""
                 SELECT
-                    COUNT(*) AS total_sessions,
+                    COUNT(*) FILTER (WHERE COALESCE(a.status, '') <> 'EXCUSED') AS total_sessions,
                     COUNT(*) FILTER (WHERE a.status IN ('PRESENT', 'LATE')) AS present_sessions,
-                    COUNT(*) FILTER (WHERE a.status = 'ABSENT') AS absent_sessions,
+                    COUNT(*) FILTER (WHERE a.status = 'ABSENT' OR a.id IS NULL) AS absent_sessions,
                     COUNT(*) FILTER (WHERE a.status = 'EXCUSED') AS excused_sessions
-                FROM athlete_training_attendance a
-                JOIN club_training_sessions s ON s.id = a.session_id
-                WHERE a.athlete_id = ? AND s.status <> 'CANCELLED'
+                FROM club_training_session_athletes sa
+                JOIN club_training_sessions s ON s.id = sa.session_id
+                LEFT JOIN club_holidays h ON h.club_id = s.club_id AND h.holiday_date = s.session_date
+                LEFT JOIN athlete_training_attendance a ON a.session_id = s.id AND a.athlete_id = sa.athlete_id
+                WHERE sa.athlete_id = ? AND s.status <> 'CANCELLED' AND h.id IS NULL
                 """, athleteId);
 
         long total = ((Number) counts.get("total_sessions")).longValue();
@@ -241,10 +243,13 @@ public class TrainingAttendanceService {
                     ROUND((COUNT(*) FILTER (WHERE a.status IN ('PRESENT', 'LATE')) * 100.0) / GREATEST(COUNT(*), 1), 2),
                     (COUNT(*) FILTER (WHERE a.status IN ('PRESENT', 'LATE')) * 100.0) / GREATEST(COUNT(*), 1) < ?,
                     'GENERATED'
-                FROM athlete_training_attendance a
-                JOIN club_training_sessions s ON s.id = a.session_id
-                JOIN athletes ath ON ath.id = a.athlete_id
-                WHERE to_char(a.attendance_date, 'YYYY-MM') = ? AND s.status <> 'CANCELLED' AND ath.user_id IS NOT NULL
+                FROM club_training_session_athletes sa
+                JOIN club_training_sessions s ON s.id = sa.session_id
+                JOIN athletes ath ON ath.id = sa.athlete_id
+                LEFT JOIN club_holidays h ON h.club_id = s.club_id AND h.holiday_date = s.session_date
+                LEFT JOIN athlete_training_attendance a ON a.session_id = s.id AND a.athlete_id = sa.athlete_id
+                WHERE to_char(s.session_date, 'YYYY-MM') = ? AND s.status <> 'CANCELLED' AND h.id IS NULL
+                  AND ath.user_id IS NOT NULL AND COALESCE(a.status, '') <> 'EXCUSED'
                 GROUP BY s.club_id, ath.user_id
                 ON CONFLICT (club_id, user_id, user_type, report_month) DO NOTHING
                 """, month, attendanceThresholdPct, month);
@@ -270,6 +275,30 @@ public class TrainingAttendanceService {
                 GROUP BY ca.club_id, ca.coach_id
                 ON CONFLICT (club_id, user_id, user_type, report_month) DO NOTHING
                 """, month, attendanceThresholdPct, month);
+
+        dispatchPendingReportNotifications(month);
+    }
+
+    @Transactional
+    public void dispatchPendingReportNotifications(String month) {
+        List<Map<String, Object>> pending = jdbcTemplate.queryForList(
+                "SELECT id, user_id, user_type, attendance_pct, below_threshold FROM monthly_attendance_reports " +
+                        "WHERE report_month = ? AND delivery_status IN ('GENERATED', 'FAILED')",
+                month);
+        for (Map<String, Object> r : pending) {
+            try {
+                String title = "Monthly " + r.get("user_type") + " Attendance Report (" + month + ")";
+                String body = "Your attendance for " + month + " is " + r.get("attendance_pct") + "%"
+                        + (Boolean.TRUE.equals(r.get("below_threshold")) ? " (Below 80% threshold)" : "");
+                jdbcTemplate.update("""
+                        INSERT INTO notifications (id, user_id, type, title, message, is_read, created_at)
+                        VALUES (?, ?, 'ATTENDANCE_REPORT', ?, ?, FALSE, NOW())
+                        """, UUID.randomUUID(), r.get("user_id"), title, body);
+                jdbcTemplate.update("UPDATE monthly_attendance_reports SET delivery_status = 'SENT' WHERE id = ?", r.get("id"));
+            } catch (Exception ex) {
+                jdbcTemplate.update("UPDATE monthly_attendance_reports SET delivery_status = 'FAILED' WHERE id = ?", r.get("id"));
+            }
+        }
     }
 
     @Transactional(readOnly = true)

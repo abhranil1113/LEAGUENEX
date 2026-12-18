@@ -238,12 +238,15 @@ public class TicketingRazorpayService {
         Map<String, Object> remotePayment = fetchRemoteRazorpayPayment(razorpayPaymentId);
         String remoteStatus = String.valueOf(remotePayment.getOrDefault("status", ""));
         String remoteOrderId = String.valueOf(remotePayment.getOrDefault("order_id", ""));
+        String remoteCurrency = String.valueOf(remotePayment.getOrDefault("currency", ""));
         long remoteAmount = ((Number) remotePayment.getOrDefault("amount", 0)).longValue();
         long expectedPaise = ((BigDecimal) payments.get(0).get("amount")).multiply(BigDecimal.valueOf(100)).longValueExact();
-        if (!razorpayOrderId.equals(remoteOrderId) || remoteAmount != expectedPaise
-                || (!"captured".equalsIgnoreCase(remoteStatus) && !"authorized".equalsIgnoreCase(remoteStatus))) {
+        if (!razorpayOrderId.equals(remoteOrderId)
+                || remoteAmount != expectedPaise
+                || !"INR".equalsIgnoreCase(remoteCurrency)
+                || !"captured".equalsIgnoreCase(remoteStatus)) {
             jdbcTemplate.update("UPDATE razorpay_payments SET payment_status = 'FAILED', updated_at = NOW() WHERE booking_id = ?", bookingId);
-            throw new BadRequestException("Razorpay payment verification failed authoritative order/amount/status check");
+            throw new BadRequestException("Razorpay payment verification failed authoritative order/amount/currency/captured check");
         }
         jdbcTemplate.update(
                 "UPDATE razorpay_payments SET razorpay_payment_id = ?, razorpay_signature = ?, payment_status = 'SUCCESS', updated_at = NOW() WHERE booking_id = ?",
@@ -286,9 +289,20 @@ public class TicketingRazorpayService {
             if ("payment.captured".equals(event)) {
                 String orderId = extractNested(body, "payload", "payment", "entity", "order_id");
                 String paymentId = extractNested(body, "payload", "payment", "entity", "id");
-                if (orderId != null) {
-                    jdbcTemplate.update("UPDATE razorpay_payments SET payment_status = 'SUCCESS', razorpay_payment_id = COALESCE(razorpay_payment_id, ?), updated_at = NOW() WHERE razorpay_order_id = ?", paymentId, orderId);
-                    jdbcTemplate.update("UPDATE ticket_bookings SET booking_status = 'CONFIRMED', qr_token = COALESCE(qr_token, ?), updated_at = NOW() WHERE id = (SELECT booking_id FROM razorpay_payments WHERE razorpay_order_id = ?) AND booking_status <> 'CONFIRMED'", "QR-" + UUID.randomUUID(), orderId);
+                String currency = extractNested(body, "payload", "payment", "entity", "currency");
+                String amountStr = extractNested(body, "payload", "payment", "entity", "amount");
+                if (orderId != null && amountStr != null) {
+                    List<Map<String, Object>> payRows = jdbcTemplate.queryForList(
+                            "SELECT booking_id, amount, currency FROM razorpay_payments WHERE razorpay_order_id = ?", orderId);
+                    if (!payRows.isEmpty()) {
+                        long expectedPaise = ((BigDecimal) payRows.get(0).get("amount")).multiply(BigDecimal.valueOf(100)).longValueExact();
+                        long webhookPaise = Long.parseLong(amountStr);
+                        String expectedCurrency = String.valueOf(payRows.get(0).get("currency"));
+                        if (webhookPaise == expectedPaise && expectedCurrency.equalsIgnoreCase(currency)) {
+                            jdbcTemplate.update("UPDATE razorpay_payments SET payment_status = 'SUCCESS', razorpay_payment_id = COALESCE(razorpay_payment_id, ?), updated_at = NOW() WHERE razorpay_order_id = ?", paymentId, orderId);
+                            jdbcTemplate.update("UPDATE ticket_bookings SET booking_status = 'CONFIRMED', qr_token = COALESCE(qr_token, ?), updated_at = NOW() WHERE id = ? AND booking_status <> 'CONFIRMED'", "QR-" + UUID.randomUUID(), payRows.get(0).get("booking_id"));
+                        }
+                    }
                 }
             } else if ("payment.failed".equals(event)) {
                 String orderId = extractNested(body, "payload", "payment", "entity", "order_id");
@@ -359,15 +373,21 @@ public class TicketingRazorpayService {
             throw new ForbiddenException("Cannot cancel another user's booking");
         }
         List<Map<String, Object>> payRows = jdbcTemplate.queryForList(
-                "SELECT razorpay_payment_id, amount FROM razorpay_payments WHERE booking_id = ? AND payment_status = 'SUCCESS'",
+                "SELECT razorpay_payment_id, amount, payment_status, refund_id FROM razorpay_payments WHERE booking_id = ?",
                 bookingId);
-        if (!payRows.isEmpty() && payRows.get(0).get("razorpay_payment_id") != null) {
-            String paymentId = String.valueOf(payRows.get(0).get("razorpay_payment_id"));
-            long paise = ((BigDecimal) payRows.get(0).get("amount")).multiply(BigDecimal.valueOf(100)).longValueExact();
-            String refundId = createRemoteRazorpayRefund(paymentId, paise);
-            jdbcTemplate.update("UPDATE razorpay_payments SET payment_status = 'REFUND_PENDING', refund_id = ?, refund_amount = amount, updated_at = NOW() WHERE booking_id = ?", refundId, bookingId);
-        } else {
-            jdbcTemplate.update("UPDATE razorpay_payments SET payment_status = 'REFUND_PENDING', refund_amount = amount, updated_at = NOW() WHERE booking_id = ?", bookingId);
+        if (!payRows.isEmpty()) {
+            String pStatus = String.valueOf(payRows.get(0).get("payment_status"));
+            if ("REFUND_PENDING".equals(pStatus) || "REFUNDED".equals(pStatus) || payRows.get(0).get("refund_id") != null) {
+                return Map.of("bookingId", bookingId, "bookingStatus", row.get("booking_status"), "idempotent", true);
+            }
+            if ("SUCCESS".equals(pStatus) && payRows.get(0).get("razorpay_payment_id") != null) {
+                String paymentId = String.valueOf(payRows.get(0).get("razorpay_payment_id"));
+                long paise = ((BigDecimal) payRows.get(0).get("amount")).multiply(BigDecimal.valueOf(100)).longValueExact();
+                String refundId = createRemoteRazorpayRefund(paymentId, paise);
+                jdbcTemplate.update("UPDATE razorpay_payments SET payment_status = 'REFUND_PENDING', refund_id = ?, refund_amount = amount, updated_at = NOW() WHERE booking_id = ?", refundId, bookingId);
+            } else {
+                jdbcTemplate.update("UPDATE razorpay_payments SET payment_status = 'REFUND_PENDING', refund_amount = amount, updated_at = NOW() WHERE booking_id = ?", bookingId);
+            }
         }
         jdbcTemplate.update("UPDATE ticket_bookings SET booking_status = 'REFUND_PENDING', updated_at = NOW() WHERE id = ?", bookingId);
         jdbcTemplate.update("DELETE FROM ticket_booking_seats WHERE booking_id = ?", bookingId);

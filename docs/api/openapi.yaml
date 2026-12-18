@@ -16344,6 +16344,26 @@ paths:
           application/json:
             schema:
               type: object
+  /api/v1/league-admin/leagues/{leagueId}/advertisements/upload:
+    post:
+      tags:
+      - Sponsors & Advertisements
+      summary: POST /api/v1/league-admin/leagues/{leagueId}/advertisements/upload
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: leagueId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
 components:
   securitySchemes:
     bearerAuth:

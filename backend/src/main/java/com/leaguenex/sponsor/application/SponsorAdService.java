@@ -4,13 +4,17 @@ import com.leaguenex.common.exception.BadRequestException;
 import com.leaguenex.common.exception.ForbiddenException;
 import com.leaguenex.common.exception.NotFoundException;
 import com.leaguenex.identity.application.ScopedAccessService;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.*;
+import javax.imageio.ImageIO;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 @Service
 public class SponsorAdService {
@@ -35,6 +39,34 @@ public class SponsorAdService {
     }
 
     // ==================== ADVERTISEMENTS (MAX 3 PER LEAGUE) ====================
+
+    @Transactional
+    public Map<String, Object> uploadAdvertisementImage(UUID leagueId, String title, MultipartFile file) {
+        requireLeagueAdminForLeague(leagueId);
+        if (file == null || file.isEmpty()) {
+            throw new BadRequestException("Advertisement image file is required");
+        }
+        if (file.getSize() > 5L * 1024 * 1024) {
+            throw new BadRequestException("Advertisement image exceeds 5 MB limit");
+        }
+        String contentType = file.getContentType();
+        if (contentType == null || !Set.of("image/jpeg", "image/jpg", "image/png", "image/webp").contains(contentType.toLowerCase())) {
+            throw new BadRequestException("Unsupported image MIME type: " + contentType);
+        }
+        try {
+            byte[] bytes = file.getBytes();
+            BufferedImage img = ImageIO.read(new ByteArrayInputStream(bytes));
+            if (img == null || img.getWidth() < 300 || img.getHeight() < 60 || img.getWidth() > 2400 || img.getHeight() > 800) {
+                throw new BadRequestException("Invalid image dimensions (required: 300-2400px wide, 60-800px high)");
+            }
+            String dataUrl = "data:" + contentType + ";base64," + Base64.getEncoder().encodeToString(bytes);
+            return createAdvertisement(leagueId, title, dataUrl, contentType, file.getSize());
+        } catch (BadRequestException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new BadRequestException("Failed to decode advertisement image");
+        }
+    }
 
     @Transactional
     public Map<String, Object> createAdvertisement(UUID leagueId, String title, String imageUrl, String mimeType, Long sizeBytes) {
