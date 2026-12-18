@@ -72,11 +72,22 @@ export function FanTicketingPage() {
     .filter((s) => selectedSeatIds.includes(s.seat_id))
     .reduce((sum, s) => sum + Number(s.price || 0), 0);
 
+  const loadRazorpayScript = (): Promise<boolean> =>
+    new Promise((resolve) => {
+      if ((window as any).Razorpay) { resolve(true); return; }
+      const script = document.createElement('script');
+      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+      script.onload = () => resolve(true);
+      script.onerror = () => resolve(false);
+      document.body.appendChild(script);
+    });
+
   const proceedToPayment = async () => {
     if (!selectedMatchId || selectedSeatIds.length === 0) return;
     setBusy(true);
     setPaymentResult(null);
     try {
+      await loadRazorpayScript();
       const order = await api.advanced.createTicketBooking(selectedMatchId, selectedSeatIds);
       const rzpKey = String(order.razorpayKeyId || '');
       const RazorpayCtor = (window as any).Razorpay;

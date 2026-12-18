@@ -239,7 +239,7 @@ public class TicketingRazorpayService {
                 "UPDATE razorpay_payments SET razorpay_payment_id = ?, razorpay_signature = ?, payment_status = 'SUCCESS', updated_at = NOW() WHERE booking_id = ?",
                 razorpayPaymentId, razorpaySignature, bookingId);
         jdbcTemplate.update(
-                "UPDATE ticket_bookings SET booking_status = 'CONFIRMED', qr_token = ?, updated_at = NOW() WHERE id = ?",
+                "UPDATE ticket_bookings SET booking_status = 'CONFIRMED', qr_token = COALESCE(qr_token, ?), updated_at = NOW() WHERE id = ? AND booking_status <> 'CONFIRMED'",
                 qrToken, bookingId);
 
         return Map.of(
@@ -270,6 +270,7 @@ public class TicketingRazorpayService {
                 String paymentId = extractNested(body, "payload", "payment", "entity", "id");
                 if (orderId != null) {
                     jdbcTemplate.update("UPDATE razorpay_payments SET payment_status = 'SUCCESS', razorpay_payment_id = COALESCE(razorpay_payment_id, ?), updated_at = NOW() WHERE razorpay_order_id = ?", paymentId, orderId);
+                    jdbcTemplate.update("UPDATE ticket_bookings SET booking_status = 'CONFIRMED', qr_token = COALESCE(qr_token, ?), updated_at = NOW() WHERE id = (SELECT booking_id FROM razorpay_payments WHERE razorpay_order_id = ?) AND booking_status <> 'CONFIRMED'", "QR-" + UUID.randomUUID(), orderId);
                 }
             } else if ("payment.failed".equals(event)) {
                 String orderId = extractNested(body, "payload", "payment", "entity", "order_id");
@@ -339,8 +340,18 @@ public class TicketingRazorpayService {
         if (!userId.equals(row.get("user_id")) && !scopedAccessService.isSuperAdmin()) {
             throw new ForbiddenException("Cannot cancel another user's booking");
         }
+        List<Map<String, Object>> payRows = jdbcTemplate.queryForList(
+                "SELECT razorpay_payment_id, amount FROM razorpay_payments WHERE booking_id = ? AND payment_status = 'SUCCESS'",
+                bookingId);
+        if (!payRows.isEmpty() && payRows.get(0).get("razorpay_payment_id") != null) {
+            String paymentId = String.valueOf(payRows.get(0).get("razorpay_payment_id"));
+            long paise = ((BigDecimal) payRows.get(0).get("amount")).multiply(BigDecimal.valueOf(100)).longValueExact();
+            String refundId = createRemoteRazorpayRefund(paymentId, paise);
+            jdbcTemplate.update("UPDATE razorpay_payments SET payment_status = 'REFUND_PENDING', refund_id = ?, refund_amount = amount, updated_at = NOW() WHERE booking_id = ?", refundId, bookingId);
+        } else {
+            jdbcTemplate.update("UPDATE razorpay_payments SET payment_status = 'REFUND_PENDING', refund_amount = amount, updated_at = NOW() WHERE booking_id = ?", bookingId);
+        }
         jdbcTemplate.update("UPDATE ticket_bookings SET booking_status = 'REFUND_PENDING', updated_at = NOW() WHERE id = ?", bookingId);
-        jdbcTemplate.update("UPDATE razorpay_payments SET payment_status = 'REFUND_PENDING', refund_amount = amount, updated_at = NOW() WHERE booking_id = ?", bookingId);
         jdbcTemplate.update("DELETE FROM ticket_booking_seats WHERE booking_id = ?", bookingId);
         return Map.of("bookingId", bookingId, "bookingStatus", "REFUND_PENDING");
     }
@@ -374,6 +385,33 @@ public class TicketingRazorpayService {
             result.put("bookedSeats", bookedSeats != null ? bookedSeats : 0L);
         }
         return result;
+    }
+
+    private String createRemoteRazorpayRefund(String paymentId, long amountPaise) {
+        if (razorpayKeyId == null || razorpayKeyId.isBlank() || razorpayKeySecret == null || razorpayKeySecret.isBlank()) {
+            throw new BadRequestException("Razorpay credentials are not configured; cannot initiate refund");
+        }
+        try {
+            String auth = Base64.getEncoder().encodeToString((razorpayKeyId + ":" + razorpayKeySecret).getBytes(StandardCharsets.UTF_8));
+            String json = objectMapper.writeValueAsString(Map.of("amount", amountPaise));
+            HttpRequest req = HttpRequest.newBuilder()
+                    .uri(URI.create("https://api.razorpay.com/v1/payments/" + paymentId + "/refund"))
+                    .header("Authorization", "Basic " + auth)
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(json))
+                    .build();
+            HttpResponse<String> resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
+            if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
+                throw new BadRequestException("Razorpay refund failed: HTTP " + resp.statusCode());
+            }
+            @SuppressWarnings("unchecked")
+            Map<String, Object> parsed = objectMapper.readValue(resp.body(), Map.class);
+            return String.valueOf(parsed.get("id"));
+        } catch (BadRequestException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new BadRequestException("Failed to contact Razorpay Refunds API: " + e.getMessage());
+        }
     }
 
     private String createRemoteRazorpayOrder(long amountPaise, String currency, String receipt) {

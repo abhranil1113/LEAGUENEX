@@ -248,13 +248,40 @@ public class TrainingAttendanceService {
                 GROUP BY s.club_id, ath.user_id
                 ON CONFLICT (club_id, user_id, user_type, report_month) DO NOTHING
                 """, month, attendanceThresholdPct, month);
+
+        jdbcTemplate.update("""
+                INSERT INTO monthly_attendance_reports
+                (id, club_id, user_id, user_type, report_month, total_sessions, present_sessions, absent_sessions, excused_sessions, attendance_pct, below_threshold, delivery_status)
+                SELECT
+                    gen_random_uuid(),
+                    ca.club_id,
+                    ca.coach_id,
+                    'COACH',
+                    ?,
+                    COUNT(*),
+                    COUNT(*) FILTER (WHERE ca.status = 'PRESENT'),
+                    COUNT(*) FILTER (WHERE ca.status = 'ABSENT'),
+                    COUNT(*) FILTER (WHERE ca.status = 'APPROVED_LEAVE'),
+                    ROUND((COUNT(*) FILTER (WHERE ca.status = 'PRESENT') * 100.0) / GREATEST(COUNT(*), 1), 2),
+                    (COUNT(*) FILTER (WHERE ca.status = 'PRESENT') * 100.0) / GREATEST(COUNT(*), 1) < ?,
+                    'GENERATED'
+                FROM coach_attendance ca
+                WHERE to_char(ca.attendance_date, 'YYYY-MM') = ?
+                GROUP BY ca.club_id, ca.coach_id
+                ON CONFLICT (club_id, user_id, user_type, report_month) DO NOTHING
+                """, month, attendanceThresholdPct, month);
     }
 
     @Transactional(readOnly = true)
     public List<Map<String, Object>> listMonthlyReports(UUID clubId) {
         scopedAccessService.requireClubAccess(clubId);
+        if (scopedAccessService.isSuperAdmin() || scopedAccessService.hasRole("CLUB_ADMIN")) {
+            return jdbcTemplate.queryForList(
+                    "SELECT * FROM monthly_attendance_reports WHERE club_id = ? ORDER BY report_month DESC, created_at DESC LIMIT 100",
+                    clubId);
+        }
         return jdbcTemplate.queryForList(
-                "SELECT * FROM monthly_attendance_reports WHERE club_id = ? ORDER BY report_month DESC, created_at DESC LIMIT 100",
-                clubId);
+                "SELECT * FROM monthly_attendance_reports WHERE club_id = ? AND user_id = ? ORDER BY report_month DESC, created_at DESC LIMIT 100",
+                clubId, currentUserId());
     }
 }

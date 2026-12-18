@@ -2,7 +2,9 @@ import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Award, Bell, LayoutDashboard, Search, Trophy, User } from 'lucide-react';
 import {
+  AthleteHealthPage,
   AuthProvider,
+  TrainingAttendancePage,
   ForgotPasswordPage,
   IntelligenceSuitePage,
   LiveScorecardPage,
@@ -89,6 +91,8 @@ export function App() {
           <Route path="/performance-points" element={<PortalFrame><PerformancePointsPage /></PortalFrame>} />
           <Route path="/hub" element={<PortalFrame><PlatformHubPage /></PortalFrame>} />
           <Route path="/athlete-career" element={<PortalFrame><AthleteSelfServicePage /></PortalFrame>} />
+          <Route path="/health" element={<PortalFrame><AthleteHealthPage /></PortalFrame>} />
+          <Route path="/training-attendance" element={<PortalFrame><TrainingAttendancePage mode="ATHLETE" /></PortalFrame>} />
           <Route path="/standings" element={<PortalFrame><StandingsRankingsPage /></PortalFrame>} />
           <Route path="/search" element={<PortalFrame><SearchPage /></PortalFrame>} />
 

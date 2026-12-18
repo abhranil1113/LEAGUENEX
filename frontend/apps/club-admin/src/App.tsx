@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ArrowLeftRight, Bell, FolderLock, LayoutDashboard, Search, Shield, User, Users } from 'lucide-react';
 import {
   AuthProvider,
+  TrainingAttendancePage,
   FileVaultPage,
   ForgotPasswordPage,
   IntelligenceSuitePage,
@@ -103,6 +104,7 @@ export function App() {
           <Route path="/clubs" element={<PortalFrame><ClubsAndTeamsPage /></PortalFrame>} />
           <Route path="/athletes" element={<PortalFrame><AthletesAndRegistrationsPage /></PortalFrame>} />
           <Route path="/transfers" element={<PortalFrame><ContractsAndTransfersPage /></PortalFrame>} />
+          <Route path="/training-attendance" element={<PortalFrame><TrainingAttendancePage mode="CLUB_ADMIN" /></PortalFrame>} />
           <Route path="/files" element={<PortalFrame><FileVaultPage defaultOwnerType="CLUB" /></PortalFrame>} />
 
           <Route path="*" element={<Navigate to="/" replace />} />
