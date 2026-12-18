@@ -28,9 +28,6 @@ public class SponsorAdService {
     }
 
     private void requireLeagueAdminForLeague(UUID leagueId) {
-        if (scopedAccessService.isSuperAdmin()) {
-            return;
-        }
         if (!scopedAccessService.hasRole("LEAGUE_ADMIN")
                 || !scopedAccessService.authorizedLeagueIds().contains(leagueId)) {
             throw new ForbiddenException("Only authorized LEAGUE_ADMIN can manage league advertisements and sponsors");
@@ -45,6 +42,7 @@ public class SponsorAdService {
         if (imageUrl == null || imageUrl.isBlank()) {
             throw new BadRequestException("Advertisement poster image is required");
         }
+        jdbcTemplate.queryForObject("SELECT pg_advisory_xact_lock(hashtext(?))", Object.class, "league_ad_" + leagueId);
         Long existingCount = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM league_advertisements WHERE league_id = ?",
                 Long.class, leagueId);

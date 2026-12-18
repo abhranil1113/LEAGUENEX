@@ -29,13 +29,13 @@ public class SponsorAdController {
     }
 
     @GetMapping("/league-admin/leagues/{leagueId}/advertisements")
-    @PreAuthorize("hasAnyRole('SUPER_ADMIN','LEAGUE_ADMIN')")
+    @PreAuthorize("hasRole('LEAGUE_ADMIN')")
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> listAds(@PathVariable UUID leagueId) {
         return ResponseEntity.ok(ApiResponse.ok(service.listLeagueAdvertisements(leagueId)));
     }
 
     @PostMapping("/league-admin/leagues/{leagueId}/advertisements")
-    @PreAuthorize("hasAnyRole('SUPER_ADMIN','LEAGUE_ADMIN')")
+    @PreAuthorize("hasRole('LEAGUE_ADMIN')")
     public ResponseEntity<ApiResponse<Map<String, Object>>> createAd(
             @PathVariable UUID leagueId,
             @RequestBody Map<String, Object> body) {
@@ -49,7 +49,7 @@ public class SponsorAdController {
     }
 
     @PatchMapping("/league-admin/advertisements/{adId}")
-    @PreAuthorize("hasAnyRole('SUPER_ADMIN','LEAGUE_ADMIN')")
+    @PreAuthorize("hasRole('LEAGUE_ADMIN')")
     public ResponseEntity<ApiResponse<Map<String, Object>>> updateAd(
             @PathVariable UUID adId,
             @RequestBody Map<String, Object> body) {
@@ -62,20 +62,20 @@ public class SponsorAdController {
     }
 
     @DeleteMapping("/league-admin/advertisements/{adId}")
-    @PreAuthorize("hasAnyRole('SUPER_ADMIN','LEAGUE_ADMIN')")
+    @PreAuthorize("hasRole('LEAGUE_ADMIN')")
     public ResponseEntity<ApiResponse<Map<String, Object>>> deleteAd(@PathVariable UUID adId) {
         service.deleteAdvertisement(adId);
         return ResponseEntity.ok(ApiResponse.ok(Map.of("deleted", true)));
     }
 
     @GetMapping("/league-admin/leagues/{leagueId}/sponsors")
-    @PreAuthorize("hasAnyRole('SUPER_ADMIN','LEAGUE_ADMIN')")
+    @PreAuthorize("hasRole('LEAGUE_ADMIN')")
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> listSponsors(@PathVariable UUID leagueId) {
         return ResponseEntity.ok(ApiResponse.ok(service.listSponsors(leagueId)));
     }
 
     @PostMapping("/league-admin/leagues/{leagueId}/sponsors")
-    @PreAuthorize("hasAnyRole('SUPER_ADMIN','LEAGUE_ADMIN')")
+    @PreAuthorize("hasRole('LEAGUE_ADMIN')")
     public ResponseEntity<ApiResponse<Map<String, Object>>> createSponsor(
             @PathVariable UUID leagueId,
             @RequestBody Map<String, Object> body) {
@@ -92,7 +92,7 @@ public class SponsorAdController {
     }
 
     @GetMapping("/league-admin/leagues/{leagueId}/sponsor-analytics")
-    @PreAuthorize("hasAnyRole('SUPER_ADMIN','LEAGUE_ADMIN')")
+    @PreAuthorize("hasRole('LEAGUE_ADMIN')")
     public ResponseEntity<ApiResponse<Map<String, Object>>> analytics(@PathVariable UUID leagueId) {
         return ResponseEntity.ok(ApiResponse.ok(service.getSponsorAndAdAnalytics(leagueId)));
     }

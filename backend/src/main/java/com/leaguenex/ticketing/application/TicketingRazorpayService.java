@@ -235,6 +235,16 @@ public class TicketingRazorpayService {
         }
 
         String qrToken = "QR-" + UUID.randomUUID();
+        Map<String, Object> remotePayment = fetchRemoteRazorpayPayment(razorpayPaymentId);
+        String remoteStatus = String.valueOf(remotePayment.getOrDefault("status", ""));
+        String remoteOrderId = String.valueOf(remotePayment.getOrDefault("order_id", ""));
+        long remoteAmount = ((Number) remotePayment.getOrDefault("amount", 0)).longValue();
+        long expectedPaise = ((BigDecimal) payments.get(0).get("amount")).multiply(BigDecimal.valueOf(100)).longValueExact();
+        if (!razorpayOrderId.equals(remoteOrderId) || remoteAmount != expectedPaise
+                || (!"captured".equalsIgnoreCase(remoteStatus) && !"authorized".equalsIgnoreCase(remoteStatus))) {
+            jdbcTemplate.update("UPDATE razorpay_payments SET payment_status = 'FAILED', updated_at = NOW() WHERE booking_id = ?", bookingId);
+            throw new BadRequestException("Razorpay payment verification failed authoritative order/amount/status check");
+        }
         jdbcTemplate.update(
                 "UPDATE razorpay_payments SET razorpay_payment_id = ?, razorpay_signature = ?, payment_status = 'SUCCESS', updated_at = NOW() WHERE booking_id = ?",
                 razorpayPaymentId, razorpaySignature, bookingId);
@@ -265,6 +275,14 @@ public class TicketingRazorpayService {
             @SuppressWarnings("unchecked")
             Map<String, Object> body = objectMapper.readValue(rawPayload, Map.class);
             String event = String.valueOf(body.getOrDefault("event", ""));
+            String eventId = String.valueOf(body.getOrDefault("id",
+                    event + ":" + Optional.ofNullable(extractNested(body, "payload", "payment", "entity", "id")).orElse(UUID.randomUUID().toString())));
+            int inserted = jdbcTemplate.update(
+                    "INSERT INTO razorpay_webhook_events (event_id, event_type) VALUES (?, ?) ON CONFLICT (event_id) DO NOTHING",
+                    eventId, event);
+            if (inserted == 0) {
+                return Map.of("received", true, "duplicate", true, "event", event);
+            }
             if ("payment.captured".equals(event)) {
                 String orderId = extractNested(body, "payload", "payment", "entity", "order_id");
                 String paymentId = extractNested(body, "payload", "payment", "entity", "id");
@@ -385,6 +403,28 @@ public class TicketingRazorpayService {
             result.put("bookedSeats", bookedSeats != null ? bookedSeats : 0L);
         }
         return result;
+    }
+
+    private Map<String, Object> fetchRemoteRazorpayPayment(String paymentId) {
+        try {
+            String auth = Base64.getEncoder().encodeToString((razorpayKeyId + ":" + razorpayKeySecret).getBytes(StandardCharsets.UTF_8));
+            HttpRequest req = HttpRequest.newBuilder()
+                    .uri(URI.create("https://api.razorpay.com/v1/payments/" + paymentId))
+                    .header("Authorization", "Basic " + auth)
+                    .GET()
+                    .build();
+            HttpResponse<String> resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
+            if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
+                throw new BadRequestException("Razorpay payment lookup failed: HTTP " + resp.statusCode());
+            }
+            @SuppressWarnings("unchecked")
+            Map<String, Object> parsed = objectMapper.readValue(resp.body(), Map.class);
+            return parsed;
+        } catch (BadRequestException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new BadRequestException("Failed to verify payment with Razorpay API: " + e.getMessage());
+        }
     }
 
     private String createRemoteRazorpayRefund(String paymentId, long amountPaise) {

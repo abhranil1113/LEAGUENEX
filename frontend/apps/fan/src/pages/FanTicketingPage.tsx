@@ -87,7 +87,14 @@ export function FanTicketingPage() {
     setBusy(true);
     setPaymentResult(null);
     try {
-      await loadRazorpayScript();
+      const loaded = await loadRazorpayScript();
+      if (!loaded || !(window as any).Razorpay) {
+        setPaymentResult({
+          status: 'failed',
+          message: 'Unable to load Razorpay Checkout script. Please check your connection and retry.',
+        });
+        return;
+      }
       const order = await api.advanced.createTicketBooking(selectedMatchId, selectedSeatIds);
       const rzpKey = String(order.razorpayKeyId || '');
       const RazorpayCtor = (window as any).Razorpay;
