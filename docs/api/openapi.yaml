@@ -15795,6 +15795,555 @@ paths:
           application/json:
             schema:
               type: object
+  /api/v1/health/athletes/{athleteId}/assessments:
+    post:
+      tags:
+      - Athlete Health & Injury Prevention
+      summary: POST /api/v1/health/athletes/{athleteId}/assessments
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: athleteId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/health/athletes/{athleteId}/dashboard:
+    get:
+      tags:
+      - Athlete Health & Injury Prevention
+      summary: GET /api/v1/health/athletes/{athleteId}/dashboard
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: athleteId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/health/athletes/{athleteId}/injuries:
+    post:
+      tags:
+      - Athlete Health & Injury Prevention
+      summary: POST /api/v1/health/athletes/{athleteId}/injuries
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: athleteId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/health/athletes/{athleteId}/training-loads:
+    post:
+      tags:
+      - Athlete Health & Injury Prevention
+      summary: POST /api/v1/health/athletes/{athleteId}/training-loads
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: athleteId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/league-admin/advertisements/{adId}:
+    patch:
+      tags:
+      - Sponsors & Advertisements
+      summary: PATCH /api/v1/league-admin/advertisements/{adId}
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: adId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+    delete:
+      tags:
+      - Sponsors & Advertisements
+      summary: DELETE /api/v1/league-admin/advertisements/{adId}
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: adId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/league-admin/leagues/{leagueId}/advertisements:
+    get:
+      tags:
+      - Sponsors & Advertisements
+      summary: GET /api/v1/league-admin/leagues/{leagueId}/advertisements
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: leagueId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags:
+      - Sponsors & Advertisements
+      summary: POST /api/v1/league-admin/leagues/{leagueId}/advertisements
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: leagueId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/league-admin/leagues/{leagueId}/sponsor-analytics:
+    get:
+      tags:
+      - Sponsors & Advertisements
+      summary: GET /api/v1/league-admin/leagues/{leagueId}/sponsor-analytics
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: leagueId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/league-admin/leagues/{leagueId}/sponsors:
+    get:
+      tags:
+      - Sponsors & Advertisements
+      summary: GET /api/v1/league-admin/leagues/{leagueId}/sponsors
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: leagueId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags:
+      - Sponsors & Advertisements
+      summary: POST /api/v1/league-admin/leagues/{leagueId}/sponsors
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: leagueId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/public/advertisements:
+    get:
+      tags:
+      - Sponsors & Advertisements
+      summary: GET /api/v1/public/advertisements
+      responses:
+        '200':
+          description: Success
+  /api/v1/ticketing/admin/analytics:
+    get:
+      tags:
+      - Ticketing & Razorpay
+      summary: GET /api/v1/ticketing/admin/analytics
+      responses:
+        '200':
+          description: Success
+  /api/v1/ticketing/admin/matches/{matchId}/pricing:
+    put:
+      tags:
+      - Ticketing & Razorpay
+      summary: PUT /api/v1/ticketing/admin/matches/{matchId}/pricing
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: matchId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/ticketing/admin/qr/validate:
+    post:
+      tags:
+      - Ticketing & Razorpay
+      summary: POST /api/v1/ticketing/admin/qr/validate
+      responses:
+        '200':
+          description: Success
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/ticketing/admin/venues/{venueId}/sections:
+    post:
+      tags:
+      - Ticketing & Razorpay
+      summary: POST /api/v1/ticketing/admin/venues/{venueId}/sections
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: venueId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/ticketing/bookings/{bookingId}/cancel:
+    post:
+      tags:
+      - Ticketing & Razorpay
+      summary: POST /api/v1/ticketing/bookings/{bookingId}/cancel
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: bookingId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/ticketing/bookings/{bookingId}/verify-payment:
+    post:
+      tags:
+      - Ticketing & Razorpay
+      summary: POST /api/v1/ticketing/bookings/{bookingId}/verify-payment
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: bookingId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/ticketing/matches/{matchId}/bookings:
+    post:
+      tags:
+      - Ticketing & Razorpay
+      summary: POST /api/v1/ticketing/matches/{matchId}/bookings
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: matchId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/ticketing/matches/{matchId}/seats:
+    get:
+      tags:
+      - Ticketing & Razorpay
+      summary: GET /api/v1/ticketing/matches/{matchId}/seats
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: matchId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/ticketing/me/bookings:
+    get:
+      tags:
+      - Ticketing & Razorpay
+      summary: GET /api/v1/ticketing/me/bookings
+      responses:
+        '200':
+          description: Success
+  /api/v1/ticketing/razorpay/webhook:
+    post:
+      tags:
+      - Ticketing & Razorpay
+      summary: POST /api/v1/ticketing/razorpay/webhook
+      responses:
+        '200':
+          description: Success
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/training-ops/athletes/{athleteId}/attendance-summary:
+    get:
+      tags:
+      - Training, Holidays & Attendance
+      summary: GET /api/v1/training-ops/athletes/{athleteId}/attendance-summary
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: athleteId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/training-ops/clubs/{clubId}/coaches/{coachId}/attendance:
+    post:
+      tags:
+      - Training, Holidays & Attendance
+      summary: POST /api/v1/training-ops/clubs/{clubId}/coaches/{coachId}/attendance
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: clubId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: coachId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+    get:
+      tags:
+      - Training, Holidays & Attendance
+      summary: GET /api/v1/training-ops/clubs/{clubId}/coaches/{coachId}/attendance
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: clubId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: coachId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/training-ops/clubs/{clubId}/holidays:
+    post:
+      tags:
+      - Training, Holidays & Attendance
+      summary: POST /api/v1/training-ops/clubs/{clubId}/holidays
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: clubId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+    get:
+      tags:
+      - Training, Holidays & Attendance
+      summary: GET /api/v1/training-ops/clubs/{clubId}/holidays
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: clubId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/training-ops/clubs/{clubId}/holidays/{holidayId}:
+    delete:
+      tags:
+      - Training, Holidays & Attendance
+      summary: DELETE /api/v1/training-ops/clubs/{clubId}/holidays/{holidayId}
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: clubId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: holidayId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/training-ops/clubs/{clubId}/monthly-reports:
+    get:
+      tags:
+      - Training, Holidays & Attendance
+      summary: GET /api/v1/training-ops/clubs/{clubId}/monthly-reports
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: clubId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/training-ops/clubs/{clubId}/sessions:
+    post:
+      tags:
+      - Training, Holidays & Attendance
+      summary: POST /api/v1/training-ops/clubs/{clubId}/sessions
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: clubId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+    get:
+      tags:
+      - Training, Holidays & Attendance
+      summary: GET /api/v1/training-ops/clubs/{clubId}/sessions
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: clubId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/training-ops/sessions/{sessionId}/attendance:
+    post:
+      tags:
+      - Training, Holidays & Attendance
+      summary: POST /api/v1/training-ops/sessions/{sessionId}/attendance
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: sessionId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/training-ops/sessions/{sessionId}/cancel:
+    patch:
+      tags:
+      - Training, Holidays & Attendance
+      summary: PATCH /api/v1/training-ops/sessions/{sessionId}/cancel
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: sessionId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
 components:
   securitySchemes:
     bearerAuth:
