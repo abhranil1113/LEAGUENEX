@@ -16364,6 +16364,28 @@ paths:
           application/json:
             schema:
               type: object
+  /api/v1/fan-portal/public/win-predictor/matches:
+    get:
+      tags:
+      - Fan Win Predictor
+      summary: GET /api/v1/fan-portal/public/win-predictor/matches
+      responses:
+        '200':
+          description: Success
+  /api/v1/fan-portal/public/win-predictor/matches/{matchId}:
+    get:
+      tags:
+      - Fan Win Predictor
+      summary: GET /api/v1/fan-portal/public/win-predictor/matches/{matchId}
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: matchId
+        in: path
+        required: true
+        schema:
+          type: string
 components:
   securitySchemes:
     bearerAuth:

@@ -160,5 +160,11 @@ export function createFanPortalApi(http: AxiosInstance) {
 
     adminExportFansReport: () =>
       unwrap<Array<Record<string, unknown>>>(http.get('/api/v1/admin/fans/export')),
+
+    getWinPredictorMatches: (stage: 'UPCOMING' | 'LIVE' | 'COMPLETED') =>
+      unwrap<Array<Record<string, unknown>>>(http.get(`/api/v1/fan-portal/public/win-predictor/matches?stage=${stage}`)),
+
+    getWinPredictorMatch: (matchId: string) =>
+      unwrap<Record<string, unknown>>(http.get(`/api/v1/fan-portal/public/win-predictor/matches/${matchId}`)),
   };
 }
