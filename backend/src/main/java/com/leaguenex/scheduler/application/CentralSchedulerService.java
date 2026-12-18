@@ -55,7 +55,7 @@ public class CentralSchedulerService {
         if (request.recipientUserIds() == null || request.recipientUserIds().isEmpty()) {
             return 0;
         }
-        int version = currentScheduleVersion(request.aggregateType(), request.aggregateId());
+        int version = currentScheduleVersion(request.eventType(), request.aggregateType(), request.aggregateId());
         return insertRemindersForVersion(request, version);
     }
 
@@ -64,33 +64,44 @@ public class CentralSchedulerService {
         if (request == null || request.aggregateId() == null || request.eventStartAt() == null) {
             return 0;
         }
-        cancelEventReminders(request.aggregateType(), request.aggregateId(), "Event rescheduled");
-        int nextVersion = currentScheduleVersion(request.aggregateType(), request.aggregateId()) + 1;
+        cancelEventReminders(request.eventType(), request.aggregateType(), request.aggregateId(), "Event rescheduled");
+        int nextVersion = currentScheduleVersion(request.eventType(), request.aggregateType(), request.aggregateId()) + 1;
         return insertRemindersForVersion(request, nextVersion);
     }
 
     /**
-     * Idempotent reconciliation: if PENDING jobs already exist for the exact same event_start_at
-     * and recipient set, skips rescheduling; if event_start_at changed or new recipients were added,
-     * reschedules or adds missing jobs cleanly.
+     * Idempotent reconciliation scoped by job_type:
+     * - If recipients became empty, cancels PENDING jobs for this job_type.
+     * - If event_start_at changed, reschedules this job_type at schedule_version + 1.
+     * - Otherwise cancels PENDING jobs for removed recipients, preserves existing PENDING/COMPLETED jobs,
+     *   and inserts missing reminders for newly added recipients.
      */
     @Transactional
     public int reconcileEventReminders(ReminderEventRequest request) {
         if (request == null || request.aggregateId() == null || request.eventStartAt() == null) {
             return 0;
         }
-        if (request.recipientUserIds() == null || request.recipientUserIds().isEmpty()) {
+        Set<UUID> targetRecipients = new LinkedHashSet<>();
+        if (request.recipientUserIds() != null) {
+            for (UUID uid : request.recipientUserIds()) {
+                if (uid != null) targetRecipients.add(uid);
+            }
+        }
+        if (targetRecipients.isEmpty()) {
+            cancelEventReminders(request.eventType(), request.aggregateType(), request.aggregateId(), "No active recipients");
             return 0;
         }
+
         List<Timestamp> existingStarts = jdbcTemplate.queryForList(
-                "SELECT DISTINCT event_start_at FROM scheduled_jobs WHERE aggregate_type = ? AND aggregate_id = ? AND status = 'PENDING'",
-                Timestamp.class, request.aggregateType(), request.aggregateId());
+                "SELECT DISTINCT event_start_at FROM scheduled_jobs WHERE job_type = ? AND aggregate_type = ? AND aggregate_id = ? AND status = 'PENDING'",
+                Timestamp.class, request.eventType(), request.aggregateType(), request.aggregateId());
         if (!existingStarts.isEmpty()) {
             Instant existingStart = existingStarts.get(0).toInstant();
             if (Math.abs(existingStart.getEpochSecond() - request.eventStartAt().getEpochSecond()) > 5) {
                 return rescheduleEventReminders(request);
             }
-            int version = currentScheduleVersion(request.aggregateType(), request.aggregateId());
+            cancelRemovedRecipients(request.eventType(), request.aggregateType(), request.aggregateId(), targetRecipients);
+            int version = currentScheduleVersion(request.eventType(), request.aggregateType(), request.aggregateId());
             return insertRemindersForVersion(request, version);
         }
         return scheduleEventReminders(request);
@@ -107,6 +118,19 @@ public class CentralSchedulerService {
                 WHERE aggregate_type = ? AND aggregate_id = ? AND status = 'PENDING'
                 """,
                 reason, aggregateType, aggregateId);
+    }
+
+    @Transactional
+    public int cancelEventReminders(String jobType, String aggregateType, UUID aggregateId, String reason) {
+        return jdbcTemplate.update(
+                """
+                UPDATE scheduled_jobs
+                SET status = 'CANCELLED',
+                    last_error = COALESCE(?, last_error),
+                    updated_at = now()
+                WHERE job_type = ? AND aggregate_type = ? AND aggregate_id = ? AND status = 'PENDING'
+                """,
+                reason, jobType, aggregateType, aggregateId);
     }
 
     @Transactional(readOnly = true)
@@ -383,10 +407,25 @@ public class CentralSchedulerService {
                 userId);
     }
 
-    private int currentScheduleVersion(String aggregateType, UUID aggregateId) {
+    private void cancelRemovedRecipients(
+            String jobType, String aggregateType, UUID aggregateId, Set<UUID> activeRecipients) {
+        String placeholders = String.join(",", Collections.nCopies(activeRecipients.size(), "?"));
+        List<Object> params = new ArrayList<>();
+        params.add(jobType);
+        params.add(aggregateType);
+        params.add(aggregateId);
+        params.addAll(activeRecipients);
+        jdbcTemplate.update(
+                "UPDATE scheduled_jobs SET status = 'CANCELLED', last_error = 'Recipient removed', updated_at = now() "
+                        + "WHERE job_type = ? AND aggregate_type = ? AND aggregate_id = ? AND status = 'PENDING' "
+                        + "AND recipient_user_id IS NOT NULL AND recipient_user_id NOT IN (" + placeholders + ")",
+                params.toArray());
+    }
+
+    private int currentScheduleVersion(String jobType, String aggregateType, UUID aggregateId) {
         Integer v = jdbcTemplate.queryForObject(
-                "SELECT COALESCE(MAX(schedule_version), 1) FROM scheduled_jobs WHERE aggregate_type = ? AND aggregate_id = ?",
-                Integer.class, aggregateType, aggregateId);
+                "SELECT COALESCE(MAX(schedule_version), 1) FROM scheduled_jobs WHERE job_type = ? AND aggregate_type = ? AND aggregate_id = ?",
+                Integer.class, jobType, aggregateType, aggregateId);
         return v != null ? v : 1;
     }
 

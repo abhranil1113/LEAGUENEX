@@ -23,6 +23,7 @@ import com.leaguenex.scheduler.application.CentralSchedulerService.ReminderEvent
 import com.leaguenex.scheduler.application.CentralSchedulerWorker;
 import com.leaguenex.scheduler.application.NotificationTemplateRenderer;
 import com.leaguenex.scheduler.application.NotificationTemplateRenderer.RenderedNotification;
+import com.leaguenex.scheduler.application.SchedulerEventSynchronizer;
 import java.sql.Time;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -65,7 +66,7 @@ class CentralSchedulerTest {
         UUID u2 = UUID.randomUUID();
         Instant startAt = Instant.now().plusSeconds(48 * 3600L);
 
-        when(jdbcTemplate.queryForObject(anyString(), eq(Integer.class), eq("FIXTURE"), eq(fixtureId))).thenReturn(1);
+        when(jdbcTemplate.queryForObject(anyString(), eq(Integer.class), eq("MATCH_FIXTURE"), eq("FIXTURE"), eq(fixtureId))).thenReturn(1);
         when(jdbcTemplate.queryForList(anyString(), eq(orgId), eq("MATCH_FIXTURE"))).thenReturn(List.of(
                 Map.of("offset_minutes", 1440, "reminder_label", "24 hours"),
                 Map.of("offset_minutes", 60, "reminder_label", "1 hour"),
@@ -89,7 +90,7 @@ class CentralSchedulerTest {
         UUID orgId = UUID.randomUUID();
         Instant startAt = Instant.now().plusSeconds(48 * 3600L);
 
-        when(jdbcTemplate.queryForObject(anyString(), eq(Integer.class), eq("FIXTURE"), eq(fixtureId))).thenReturn(1);
+        when(jdbcTemplate.queryForObject(anyString(), eq(Integer.class), eq("MATCH_FIXTURE"), eq("FIXTURE"), eq(fixtureId))).thenReturn(1);
         when(jdbcTemplate.queryForList(anyString(), eq(orgId), eq("MATCH_FIXTURE"))).thenReturn(List.of(
                 Map.of("offset_minutes", 60, "reminder_label", "1 hour")
         ));
@@ -101,7 +102,55 @@ class CentralSchedulerTest {
                 Map.of("eventTitle", "Lions vs Tigers")));
 
         assertEquals(1, count);
-        verify(jdbcTemplate).update(anyString(), eq("Event rescheduled"), eq("FIXTURE"), eq(fixtureId));
+        verify(jdbcTemplate).update(anyString(), eq("Event rescheduled"), eq("MATCH_FIXTURE"), eq("FIXTURE"), eq(fixtureId));
+    }
+
+    @Test
+    void reschedulingMatchFixtureDoesNotCancelRefereeAssignmentReminders() {
+        UUID fixtureId = UUID.randomUUID();
+        UUID orgId = UUID.randomUUID();
+        UUID refId = UUID.randomUUID();
+        Instant startAt = Instant.now().plusSeconds(48 * 3600L);
+
+        when(jdbcTemplate.queryForObject(anyString(), eq(Integer.class), eq("MATCH_FIXTURE"), eq("FIXTURE"), eq(fixtureId))).thenReturn(1);
+        when(jdbcTemplate.queryForObject(anyString(), eq(Integer.class), eq("REFEREE_ASSIGNMENT"), eq("FIXTURE"), eq(fixtureId))).thenReturn(1);
+        when(jdbcTemplate.queryForList(anyString(), eq(orgId), eq("MATCH_FIXTURE"))).thenReturn(List.of(
+                Map.of("offset_minutes", 60, "reminder_label", "1 hour")));
+        when(jdbcTemplate.queryForList(anyString(), eq(orgId), eq("REFEREE_ASSIGNMENT"))).thenReturn(List.of(
+                Map.of("offset_minutes", 60, "reminder_label", "1 hour")));
+        when(jdbcTemplate.update(anyString(), any(), any(), any(), any(), any(), any(), any(), anyInt(), anyInt(), any(), any(), any()))
+                .thenReturn(1);
+
+        schedulerService.rescheduleEventReminders(new ReminderEventRequest(
+                "MATCH_FIXTURE", "FIXTURE", fixtureId, orgId, startAt, List.of(userId), Map.of("eventTitle", "A vs B")));
+        schedulerService.rescheduleEventReminders(new ReminderEventRequest(
+                "REFEREE_ASSIGNMENT", "FIXTURE", fixtureId, orgId, startAt, List.of(refId), Map.of("eventTitle", "A vs B")));
+
+        verify(jdbcTemplate).update(anyString(), eq("Event rescheduled"), eq("MATCH_FIXTURE"), eq("FIXTURE"), eq(fixtureId));
+        verify(jdbcTemplate).update(anyString(), eq("Event rescheduled"), eq("REFEREE_ASSIGNMENT"), eq("FIXTURE"), eq(fixtureId));
+    }
+
+    @Test
+    void reconcileCancelsRemovedRecipientsAndAddsNewOnes() {
+        UUID fixtureId = UUID.randomUUID();
+        UUID orgId = UUID.randomUUID();
+        UUID keptUser = UUID.randomUUID();
+        UUID newUser = UUID.randomUUID();
+        Instant startAt = Instant.now().plusSeconds(48 * 3600L);
+
+        when(jdbcTemplate.queryForList(anyString(), eq(Timestamp.class), eq("MATCH_FIXTURE"), eq("FIXTURE"), eq(fixtureId)))
+                .thenReturn(List.of(Timestamp.from(startAt)));
+        when(jdbcTemplate.queryForObject(anyString(), eq(Integer.class), eq("MATCH_FIXTURE"), eq("FIXTURE"), eq(fixtureId))).thenReturn(1);
+        when(jdbcTemplate.queryForList(anyString(), eq(orgId), eq("MATCH_FIXTURE"))).thenReturn(List.of(
+                Map.of("offset_minutes", 60, "reminder_label", "1 hour")));
+        when(jdbcTemplate.update(anyString(), any(), any(), any(), any(), any(), any(), any(), eq(1), anyInt(), any(), any(), any()))
+                .thenReturn(1);
+
+        int created = schedulerService.reconcileEventReminders(new ReminderEventRequest(
+                "MATCH_FIXTURE", "FIXTURE", fixtureId, orgId, startAt, List.of(keptUser, newUser), Map.of("eventTitle", "Derby")));
+
+        assertEquals(2, created);
+        verify(jdbcTemplate).update(anyString(), eq("MATCH_FIXTURE"), eq("FIXTURE"), eq(fixtureId), eq(keptUser), eq(newUser));
     }
 
     @Test
@@ -148,7 +197,7 @@ class CentralSchedulerTest {
 
         when(jdbcTemplate.queryForList(anyString(), eq(Timestamp.class), eq("FIXTURE"), eq(fixtureId)))
                 .thenReturn(List.of(Timestamp.from(oldStart)));
-        when(jdbcTemplate.queryForObject(anyString(), eq(Integer.class), eq("FIXTURE"), eq(fixtureId))).thenReturn(1);
+        when(jdbcTemplate.queryForObject(anyString(), eq(Integer.class), eq("MATCH_FIXTURE"), eq("FIXTURE"), eq(fixtureId))).thenReturn(1);
         when(jdbcTemplate.queryForList(anyString(), eq(orgId), eq("MATCH_FIXTURE"))).thenReturn(List.of(
                 Map.of("offset_minutes", 60, "reminder_label", "1 hour")));
         when(jdbcTemplate.update(anyString(), any(), any(), any(), any(), any(), any(), any(), eq(2), anyInt(), any(), any(), any()))
@@ -157,7 +206,49 @@ class CentralSchedulerTest {
         int count = schedulerService.reconcileEventReminders(new ReminderEventRequest(
                 "MATCH_FIXTURE", "FIXTURE", fixtureId, orgId, newStart, List.of(userId), Map.of("eventTitle", "Cup Final")));
         assertEquals(1, count);
-        verify(jdbcTemplate).update(anyString(), eq("Event rescheduled"), eq("FIXTURE"), eq(fixtureId));
+        verify(jdbcTemplate).update(anyString(), eq("Event rescheduled"), eq("MATCH_FIXTURE"), eq("FIXTURE"), eq(fixtureId));
+    }
+
+    @Test
+    void workerFencingSkipsNotificationWhenLeaseLost() {
+        PlatformTransactionManager txMgr = mock(PlatformTransactionManager.class);
+        when(txMgr.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
+        NotificationRepository notifRepo = mock(NotificationRepository.class);
+        ApplicationEventPublisher pub = mock(ApplicationEventPublisher.class);
+        CentralSchedulerWorker worker = new CentralSchedulerWorker(
+                jdbcTemplate, txMgr, notifRepo, renderer, pub, new ObjectMapper(), false, false, false);
+
+        UUID jobId = UUID.randomUUID();
+        Map<String, Object> claimedJob = new java.util.HashMap<>();
+        claimedJob.put("id", jobId);
+        claimedJob.put("job_type", "MATCH_FIXTURE");
+        claimedJob.put("aggregate_type", "FIXTURE");
+        claimedJob.put("aggregate_id", UUID.randomUUID());
+        claimedJob.put("recipient_user_id", userId);
+        claimedJob.put("attempt_count", 0);
+        claimedJob.put("max_attempts", 5);
+        claimedJob.put("event_start_at", Timestamp.from(Instant.now().plusSeconds(3600)));
+
+        when(jdbcTemplate.queryForList(anyString())).thenReturn(List.of(claimedJob));
+        // renewLease returns 0 rows updated (lease was reclaimed by another worker)
+        when(jdbcTemplate.update(anyString(), eq(60), eq(jobId), any(Timestamp.class), any(Timestamp.class))).thenReturn(0);
+
+        worker.pollAndExecuteDueJobs();
+        verify(notifRepo, org.mockito.Mockito.never()).save(any());
+    }
+
+    @Test
+    void synchronizerIsolatesWorkflowFailures() {
+        PlatformTransactionManager txMgr = mock(PlatformTransactionManager.class);
+        when(txMgr.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
+        when(jdbcTemplate.update(anyString())).thenThrow(new RuntimeException("Simulated DB error on first step"));
+        when(jdbcTemplate.queryForList(anyString(), eq(UUID.class))).thenReturn(List.of());
+        when(jdbcTemplate.queryForList(anyString())).thenReturn(List.of());
+
+        SchedulerEventSynchronizer sync = new SchedulerEventSynchronizer(jdbcTemplate, schedulerService, txMgr);
+        // Should not throw and should still execute subsequent workflows
+        sync.syncUpcomingDomainDeadlines();
+        verify(jdbcTemplate, org.mockito.Mockito.atLeastOnce()).queryForList(anyString(), eq(UUID.class));
     }
 
     @Test
@@ -182,6 +273,7 @@ class CentralSchedulerTest {
         staleJob.put("event_start_at", Timestamp.from(Instant.now().minusSeconds(3600)));
 
         when(jdbcTemplate.queryForList(anyString())).thenReturn(List.of(staleJob));
+        when(jdbcTemplate.update(anyString(), eq(60), eq(jobId), any(Timestamp.class), any(Timestamp.class))).thenReturn(1);
         when(jdbcTemplate.queryForList(anyString(), eq(String.class), eq(aggId))).thenReturn(List.of("SCHEDULED"));
 
         int processed = worker.pollAndExecuteDueJobs();

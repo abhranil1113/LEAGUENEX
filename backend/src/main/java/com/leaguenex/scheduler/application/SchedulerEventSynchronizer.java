@@ -15,7 +15,9 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Periodically reconciles and event-synchronizes domain schedules and deadlines
@@ -30,29 +32,37 @@ public class SchedulerEventSynchronizer {
 
     private final JdbcTemplate jdbcTemplate;
     private final CentralSchedulerService schedulerService;
+    private final TransactionTemplate transactionTemplate;
 
-    public SchedulerEventSynchronizer(JdbcTemplate jdbcTemplate, CentralSchedulerService schedulerService) {
+    public SchedulerEventSynchronizer(
+            JdbcTemplate jdbcTemplate,
+            CentralSchedulerService schedulerService,
+            PlatformTransactionManager transactionManager) {
         this.jdbcTemplate = jdbcTemplate;
         this.schedulerService = schedulerService;
+        this.transactionTemplate = new TransactionTemplate(transactionManager);
     }
 
     @Scheduled(fixedDelayString = "${leaguenex.scheduler.sync-interval-ms:300000}")
-    @Transactional
     public void syncUpcomingDomainDeadlines() {
+        runIsolated("CANCEL_OBSOLETE_AGGREGATES", this::cancelObsoleteAggregateReminders);
+        runIsolated("FIXTURES", this::syncUpcomingFixtures);
+        runIsolated("TRAINING_SESSIONS", this::syncUpcomingTrainingSessions);
+        runIsolated("VOLUNTEER_SHIFTS", this::syncVolunteerShifts);
+        runIsolated("TRAVEL_DEPARTURES", this::syncTravelDepartures);
+        runIsolated("FANTASY_DEADLINES", this::syncFantasyDeadlines);
+        runIsolated("REGISTRATION_DEADLINES", this::syncRegistrationDeadlines);
+        runIsolated("TRANSFER_WINDOWS", this::syncTransferWindows);
+        runIsolated("CONTRACT_EXPIRY", this::syncExpiringContracts);
+        runIsolated("EQUIPMENT_MAINTENANCE", this::syncEquipmentMaintenance);
+        runIsolated("MEDIA_STREAMS_AND_NEWS", this::syncScheduledNewsAndStreams);
+    }
+
+    private void runIsolated(String workflowName, Runnable workflow) {
         try {
-            cancelObsoleteAggregateReminders();
-            syncUpcomingFixtures();
-            syncUpcomingTrainingSessions();
-            syncVolunteerShifts();
-            syncTravelDepartures();
-            syncFantasyDeadlines();
-            syncRegistrationDeadlines();
-            syncTransferWindows();
-            syncExpiringContracts();
-            syncEquipmentMaintenance();
-            syncScheduledNewsAndStreams();
+            transactionTemplate.executeWithoutResult(status -> workflow.run());
         } catch (Exception ex) {
-            log.debug("Periodic domain deadline sync skipped or failed: {}", ex.getMessage());
+            log.error("Scheduler sync workflow={} failed: {}", workflowName, ex.getMessage(), ex);
         }
     }
 
@@ -134,7 +144,11 @@ public class SchedulerEventSynchronizer {
                 "SELECT id FROM fixtures WHERE scheduled_at BETWEEN now() AND now() + interval '7 days' AND status NOT IN ('CANCELLED', 'COMPLETED', 'POSTPONED') LIMIT 100",
                 UUID.class);
         for (UUID id : fixtureIds) {
-            onFixtureScheduled(id, false);
+            try {
+                onFixtureScheduled(id, false);
+            } catch (Exception ex) {
+                log.error("Scheduler sync workflow=FIXTURES failed for fixtureId={}: {}", id, ex.getMessage(), ex);
+            }
         }
     }
 
