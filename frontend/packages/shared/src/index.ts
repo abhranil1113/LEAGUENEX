@@ -16,3 +16,4 @@ export * from './pages/SchedulerAutomationPage';
 export * from './pages/IntelligenceSuitePage';
 export * from './pages/LiveScorecardPage';
 export * from './pages/TeamCommunicationPage';
+export * from './pages/PerformancePointsPage';

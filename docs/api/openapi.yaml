@@ -15186,6 +15186,272 @@ paths:
         required: true
         schema:
           type: string
+  /api/v1/performance/athletes/{athleteId}/summary:
+    get:
+      tags:
+      - Athlete Performance Points
+      summary: GET /api/v1/performance/athletes/{athleteId}/summary
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: athleteId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/performance/competitions/{competitionId}/active-policy:
+    get:
+      tags:
+      - Athlete Performance Points
+      summary: GET /api/v1/performance/competitions/{competitionId}/active-policy
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: competitionId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/performance/competitions/{competitionId}/recalculate:
+    post:
+      tags:
+      - Athlete Performance Points
+      summary: POST /api/v1/performance/competitions/{competitionId}/recalculate
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: competitionId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/performance/leaderboards/competitions/{competitionId}:
+    get:
+      tags:
+      - Athlete Performance Points
+      summary: GET /api/v1/performance/leaderboards/competitions/{competitionId}
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: competitionId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/performance/leaderboards/top:
+    get:
+      tags:
+      - Athlete Performance Points
+      summary: GET /api/v1/performance/leaderboards/top
+      responses:
+        '200':
+          description: Success
+  /api/v1/performance/ledger/manual-adjustment:
+    post:
+      tags:
+      - Athlete Performance Points
+      summary: POST /api/v1/performance/ledger/manual-adjustment
+      responses:
+        '200':
+          description: Success
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/performance/matches/{matchId}/submissions:
+    post:
+      tags:
+      - Athlete Performance Points
+      summary: POST /api/v1/performance/matches/{matchId}/submissions
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: matchId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+    get:
+      tags:
+      - Athlete Performance Points
+      summary: GET /api/v1/performance/matches/{matchId}/submissions
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: matchId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/performance/policies:
+    post:
+      tags:
+      - Athlete Performance Points
+      summary: POST /api/v1/performance/policies
+      responses:
+        '200':
+          description: Success
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+    get:
+      tags:
+      - Athlete Performance Points
+      summary: GET /api/v1/performance/policies
+      responses:
+        '200':
+          description: Success
+  /api/v1/performance/policies/{policyId}:
+    get:
+      tags:
+      - Athlete Performance Points
+      summary: GET /api/v1/performance/policies/{policyId}
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: policyId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/performance/policies/{policyId}/publish:
+    post:
+      tags:
+      - Athlete Performance Points
+      summary: POST /api/v1/performance/policies/{policyId}/publish
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: policyId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/performance/policies/{policyId}/rules:
+    post:
+      tags:
+      - Athlete Performance Points
+      summary: POST /api/v1/performance/policies/{policyId}/rules
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: policyId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/performance/policies/{policyId}/versions:
+    get:
+      tags:
+      - Athlete Performance Points
+      summary: GET /api/v1/performance/policies/{policyId}/versions
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: policyId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/performance/submissions/{submissionId}/reject:
+    post:
+      tags:
+      - Athlete Performance Points
+      summary: POST /api/v1/performance/submissions/{submissionId}/reject
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: submissionId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/performance/submissions/{submissionId}/reopen:
+    post:
+      tags:
+      - Athlete Performance Points
+      summary: POST /api/v1/performance/submissions/{submissionId}/reopen
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: submissionId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/performance/submissions/{submissionId}/verify:
+    post:
+      tags:
+      - Athlete Performance Points
+      summary: POST /api/v1/performance/submissions/{submissionId}/verify
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: submissionId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
 components:
   securitySchemes:
     bearerAuth:

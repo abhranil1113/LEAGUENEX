@@ -20,6 +20,7 @@ import {
   IntelligenceSuitePage,
   LiveScorecardPage,
   LoginPage,
+  PerformancePointsPage,
   MatchLiveConsolePage,
   NavGroup,
   NotificationsPage,
@@ -60,6 +61,7 @@ const NAV_GROUPS: NavGroup[] = [
       { to: '/intelligence', label: 'Intelligence Suite', icon: <Trophy size={17} /> },
       { to: '/live-scorecard', label: 'Live Scorecard', icon: <Activity size={17} /> },
       { to: '/communication', label: 'Announcements & Chat', icon: <Bell size={17} /> },
+      { to: '/performance-points', label: 'Performance Points', icon: <Trophy size={17} /> },
       { to: '/hub', label: 'Community & ML Hub', icon: <Bell size={17} /> },
     ],
   },
@@ -119,6 +121,7 @@ export function App() {
           <Route path="/intelligence" element={<PortalFrame><IntelligenceSuitePage /></PortalFrame>} />
           <Route path="/live-scorecard" element={<PortalFrame><LiveScorecardPage /></PortalFrame>} />
           <Route path="/communication" element={<PortalFrame><TeamCommunicationPage /></PortalFrame>} />
+          <Route path="/performance-points" element={<PortalFrame><PerformancePointsPage /></PortalFrame>} />
           <Route path="/hub" element={<PortalFrame><PlatformHubPage /></PortalFrame>} />
           <Route path="/users" element={<PortalFrame><UsersAndRolesPage /></PortalFrame>} />
           <Route path="/orgs-sports" element={<PortalFrame><OrganizationsAndSportsPage /></PortalFrame>} />
