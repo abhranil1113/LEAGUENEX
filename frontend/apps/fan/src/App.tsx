@@ -23,6 +23,7 @@ import {
 } from './pages/FanPortalPages';
 import { FanTicketingPage } from './pages/FanTicketingPage';
 import { WinPredictorPage } from './pages/WinPredictorPage';
+import { FanEngagementPage } from './pages/FanEngagementPage';
 
 const BRANDING: PortalBranding = {
   appName: 'LEAGUENEX',
@@ -41,6 +42,7 @@ const NAV_GROUPS: NavGroup[] = [
       { to: '/matches', label: 'Match Centre', icon: <Radio size={17} /> },
       { to: '/tickets', label: 'Match Tickets', icon: <Ticket size={17} /> },
       { to: '/win-predictor', label: 'Match Win Predictor', icon: <TrendingUp size={17} /> },
+      { to: '/engagement', label: 'Loyalty & Communities', icon: <Trophy size={17} /> },
       { to: '/polls', label: 'Fan Polls', icon: <Vote size={17} /> },
       { to: '/directory', label: 'Clubs, Teams & Athletes', icon: <Compass size={17} /> },
       { to: '/standings', label: 'Standings & Rankings', icon: <Trophy size={17} /> },
@@ -74,6 +76,7 @@ export default function App() {
                 <Route path="/matches" element={<FanMatchCentrePage />} />
                 <Route path="/tickets" element={<FanTicketingPage />} />
                 <Route path="/win-predictor" element={<WinPredictorPage />} />
+                <Route path="/engagement" element={<FanEngagementPage />} />
                 <Route path="/polls" element={<FanPollsPage />} />
                 <Route path="/directory" element={<FanDirectoryPage />} />
                 <Route path="/standings" element={<StandingsRankingsPage />} />
