@@ -301,6 +301,19 @@ export function SchedulerAutomationPage() {
                 { key: 'ev', header: 'Event Type', render: (r) => <strong>{String(r.event_type)}</strong> },
                 { key: 'title', header: 'Title', render: (r) => String(r.title_template) },
                 { key: 'link', header: 'Deep Link', render: (r) => String(r.deep_link_template) },
+                {
+                  key: 'act',
+                  header: 'Status',
+                  render: (r) => isAdmin ? (
+                    <button
+                      type="button"
+                      className="lx-btn lx-btn-outline"
+                      onClick={() => void runAction(() => api.disciplineNotifyAnalytics.updateNotificationTemplate(String(r.id), { active: !r.active }), 'Template updated')}
+                    >
+                      {r.active === false ? 'Enable' : 'Disable'}
+                    </button>
+                  ) : <StatusBadge status={r.active === false ? 'DISABLED' : 'ACTIVE'} />,
+                },
               ]}
             />
           </div>

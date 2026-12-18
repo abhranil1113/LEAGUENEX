@@ -61,25 +61,28 @@ public class SchedulerController {
     @GetMapping("/admin/scheduler/summary")
     @PreAuthorize("hasAuthority('IDENTITY_MANAGE') or hasAuthority('LEAGUE_READ')")
     public ResponseEntity<ApiResponse<Map<String, Object>>> getSummary(
-            @RequestParam(required = false) UUID organizationId) {
-        return ResponseEntity.ok(ApiResponse.ok(schedulerService.getSummary(organizationId)));
+            Authentication auth, @RequestParam(required = false) UUID organizationId) {
+        return ResponseEntity.ok(ApiResponse.ok(schedulerService.getSummary(auth, organizationId)));
     }
 
     @GetMapping("/admin/scheduler/jobs")
     @PreAuthorize("hasAuthority('IDENTITY_MANAGE') or hasAuthority('LEAGUE_READ')")
     public ResponseEntity<ApiResponse<Map<String, Object>>> listJobs(
+            Authentication auth,
             @RequestParam(required = false) String jobType,
             @RequestParam(required = false) String status,
             @RequestParam(required = false) UUID organizationId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return ResponseEntity.ok(ApiResponse.ok(schedulerService.listJobs(jobType, status, organizationId, page, size)));
+        return ResponseEntity.ok(ApiResponse.ok(
+                schedulerService.listJobs(auth, jobType, status, organizationId, page, size)));
     }
 
     @GetMapping("/admin/scheduler/jobs/{jobId}")
     @PreAuthorize("hasAuthority('IDENTITY_MANAGE') or hasAuthority('LEAGUE_READ')")
-    public ResponseEntity<ApiResponse<Map<String, Object>>> getJobDetails(@PathVariable UUID jobId) {
-        return ResponseEntity.ok(ApiResponse.ok(schedulerService.getJobDetails(jobId)));
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getJobDetails(
+            Authentication auth, @PathVariable UUID jobId) {
+        return ResponseEntity.ok(ApiResponse.ok(schedulerService.getJobDetails(auth, jobId)));
     }
 
     @PostMapping("/admin/scheduler/jobs/{jobId}/retry")
@@ -111,9 +114,10 @@ public class SchedulerController {
     @GetMapping("/admin/scheduler/rules")
     @PreAuthorize("hasAuthority('IDENTITY_MANAGE') or hasAuthority('LEAGUE_READ')")
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> listRules(
+            Authentication auth,
             @RequestParam(required = false) String eventType,
             @RequestParam(required = false) UUID organizationId) {
-        return ResponseEntity.ok(ApiResponse.ok(schedulerService.listReminderRules(eventType, organizationId)));
+        return ResponseEntity.ok(ApiResponse.ok(schedulerService.listReminderRules(auth, eventType, organizationId)));
     }
 
     @PostMapping("/admin/scheduler/rules")
@@ -147,8 +151,8 @@ public class SchedulerController {
     @PutMapping("/admin/scheduler/templates/{templateId}")
     @PreAuthorize("hasAuthority('IDENTITY_MANAGE')")
     public ResponseEntity<ApiResponse<Map<String, Object>>> updateTemplate(
-            @PathVariable UUID templateId, @RequestBody Map<String, Object> body) {
-        return ResponseEntity.ok(ApiResponse.ok(schedulerService.updateTemplate(templateId, body)));
+            Authentication auth, @PathVariable UUID templateId, @RequestBody Map<String, Object> body) {
+        return ResponseEntity.ok(ApiResponse.ok(schedulerService.updateTemplate(auth, templateId, body)));
     }
 
     // ── User Upcoming Schedule & Notification Preferences ───────────────────

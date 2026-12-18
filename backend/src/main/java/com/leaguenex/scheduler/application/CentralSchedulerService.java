@@ -3,15 +3,19 @@ package com.leaguenex.scheduler.application;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.leaguenex.common.exception.BusinessRuleException;
 import com.leaguenex.common.exception.ResourceNotFoundException;
+import com.leaguenex.common.exception.UnauthorizedOperationException;
 import com.leaguenex.identity.application.ScopedAccessService;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.Authentication;
@@ -65,6 +69,33 @@ public class CentralSchedulerService {
         return insertRemindersForVersion(request, nextVersion);
     }
 
+    /**
+     * Idempotent reconciliation: if PENDING jobs already exist for the exact same event_start_at
+     * and recipient set, skips rescheduling; if event_start_at changed or new recipients were added,
+     * reschedules or adds missing jobs cleanly.
+     */
+    @Transactional
+    public int reconcileEventReminders(ReminderEventRequest request) {
+        if (request == null || request.aggregateId() == null || request.eventStartAt() == null) {
+            return 0;
+        }
+        if (request.recipientUserIds() == null || request.recipientUserIds().isEmpty()) {
+            return 0;
+        }
+        List<Timestamp> existingStarts = jdbcTemplate.queryForList(
+                "SELECT DISTINCT event_start_at FROM scheduled_jobs WHERE aggregate_type = ? AND aggregate_id = ? AND status = 'PENDING'",
+                Timestamp.class, request.aggregateType(), request.aggregateId());
+        if (!existingStarts.isEmpty()) {
+            Instant existingStart = existingStarts.get(0).toInstant();
+            if (Math.abs(existingStart.getEpochSecond() - request.eventStartAt().getEpochSecond()) > 5) {
+                return rescheduleEventReminders(request);
+            }
+            int version = currentScheduleVersion(request.aggregateType(), request.aggregateId());
+            return insertRemindersForVersion(request, version);
+        }
+        return scheduleEventReminders(request);
+    }
+
     @Transactional
     public int cancelEventReminders(String aggregateType, UUID aggregateId, String reason) {
         return jdbcTemplate.update(
@@ -79,11 +110,13 @@ public class CentralSchedulerService {
     }
 
     @Transactional(readOnly = true)
-    public Map<String, Object> getSummary(UUID organizationId) {
-        String where = organizationId != null ? " WHERE organization_id = ?" : "";
-        Object[] args = organizationId != null ? new Object[]{organizationId} : new Object[]{};
+    public Map<String, Object> getSummary(Authentication auth, UUID organizationId) {
+        List<UUID> scopedOrgs = resolveAllowedOrganizations(auth, organizationId);
+        StringBuilder where = new StringBuilder(" WHERE 1=1");
+        List<Object> params = new ArrayList<>();
+        appendOrgScopeFilter(where, params, scopedOrgs);
         List<Map<String, Object>> counts = jdbcTemplate.queryForList(
-                "SELECT status, COUNT(*) AS cnt FROM scheduled_jobs" + where + " GROUP BY status", args);
+                "SELECT status, COUNT(*) AS cnt FROM scheduled_jobs" + where + " GROUP BY status", params.toArray());
         Map<String, Long> byStatus = new LinkedHashMap<>();
         long total = 0;
         for (Map<String, Object> row : counts) {
@@ -103,11 +136,13 @@ public class CentralSchedulerService {
 
     @Transactional(readOnly = true)
     public Map<String, Object> listJobs(
-            String jobType, String status, UUID organizationId, int page, int size) {
+            Authentication auth, String jobType, String status, UUID organizationId, int page, int size) {
+        List<UUID> scopedOrgs = resolveAllowedOrganizations(auth, organizationId);
         int safeSize = Math.min(Math.max(size, 1), 100);
         int offset = Math.max(page, 0) * safeSize;
         StringBuilder where = new StringBuilder(" WHERE 1=1");
         List<Object> params = new ArrayList<>();
+        appendOrgScopeFilter(where, params, scopedOrgs);
         if (jobType != null && !jobType.isBlank()) {
             where.append(" AND job_type = ?");
             params.add(jobType.toUpperCase());
@@ -115,10 +150,6 @@ public class CentralSchedulerService {
         if (status != null && !status.isBlank()) {
             where.append(" AND status = ?");
             params.add(status.toUpperCase());
-        }
-        if (organizationId != null) {
-            where.append(" AND organization_id = ?");
-            params.add(organizationId);
         }
         Long total = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM scheduled_jobs" + where, Long.class, params.toArray());
@@ -133,17 +164,23 @@ public class CentralSchedulerService {
     }
 
     @Transactional(readOnly = true)
-    public Map<String, Object> getJobDetails(UUID jobId) {
+    public Map<String, Object> getJobDetails(Authentication auth, UUID jobId) {
         List<Map<String, Object>> rows = jdbcTemplate.queryForList("SELECT * FROM scheduled_jobs WHERE id = ?", jobId);
         if (rows.isEmpty()) throw new ResourceNotFoundException("Scheduled job not found");
+        Map<String, Object> job = rows.get(0);
+        authorizeJobRead(auth, job);
         List<Map<String, Object>> executions = jdbcTemplate.queryForList(
                 "SELECT * FROM scheduled_job_executions WHERE job_id = ? ORDER BY started_at DESC", jobId);
-        return Map.of("job", rows.get(0), "executions", executions);
+        return Map.of("job", job, "executions", executions);
     }
 
     @Transactional
     public Map<String, Object> retryJob(Authentication auth, UUID jobId) {
         UUID actorId = scopedAccessService.currentUserId(auth);
+        List<Map<String, Object>> existing = jdbcTemplate.queryForList("SELECT * FROM scheduled_jobs WHERE id = ?", jobId);
+        if (existing.isEmpty()) throw new ResourceNotFoundException("Scheduled job not found");
+        authorizeJobManage(auth, existing.get(0));
+
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
                 """
                 UPDATE scheduled_jobs
@@ -158,17 +195,21 @@ public class CentralSchedulerService {
                 """,
                 jobId);
         if (rows.isEmpty()) {
-            throw new BusinessRuleException("Job not found or not in FAILED/CANCELLED state");
+            throw new BusinessRuleException("Job not in FAILED/CANCELLED state");
         }
         jdbcTemplate.update(
-                "INSERT INTO audit_logs (actor_user_id, action, resource_type, resource_id) VALUES (?, 'SCHEDULER_JOB_RETRY', 'SCHEDULED_JOB', ?)",
-                actorId, jobId);
+                "INSERT INTO audit_logs (actor_user_id, action, resource_type, resource_id, organization_id) VALUES (?, 'SCHEDULER_JOB_RETRY', 'SCHEDULED_JOB', ?, ?)",
+                actorId, jobId, existing.get(0).get("organization_id"));
         return rows.get(0);
     }
 
     @Transactional
     public Map<String, Object> cancelJob(Authentication auth, UUID jobId) {
         UUID actorId = scopedAccessService.currentUserId(auth);
+        List<Map<String, Object>> existing = jdbcTemplate.queryForList("SELECT * FROM scheduled_jobs WHERE id = ?", jobId);
+        if (existing.isEmpty()) throw new ResourceNotFoundException("Scheduled job not found");
+        authorizeJobManage(auth, existing.get(0));
+
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
                 """
                 UPDATE scheduled_jobs
@@ -179,33 +220,46 @@ public class CentralSchedulerService {
                 """,
                 jobId);
         if (rows.isEmpty()) {
-            throw new BusinessRuleException("Job not found or not in PENDING state");
+            throw new BusinessRuleException("Job not in PENDING state");
         }
         jdbcTemplate.update(
-                "INSERT INTO audit_logs (actor_user_id, action, resource_type, resource_id) VALUES (?, 'SCHEDULER_JOB_CANCEL', 'SCHEDULED_JOB', ?)",
-                actorId, jobId);
+                "INSERT INTO audit_logs (actor_user_id, action, resource_type, resource_id, organization_id) VALUES (?, 'SCHEDULER_JOB_CANCEL', 'SCHEDULED_JOB', ?, ?)",
+                actorId, jobId, existing.get(0).get("organization_id"));
         return rows.get(0);
     }
 
     @Transactional(readOnly = true)
-    public List<Map<String, Object>> listReminderRules(String eventType, UUID organizationId) {
-        if (organizationId != null) {
-            return jdbcTemplate.queryForList(
-                    "SELECT * FROM reminder_rules WHERE (organization_id = ? OR organization_id IS NULL) ORDER BY event_type, offset_minutes DESC",
-                    organizationId);
+    public List<Map<String, Object>> listReminderRules(Authentication auth, String eventType, UUID organizationId) {
+        List<UUID> scopedOrgs = resolveAllowedOrganizations(auth, organizationId);
+        if (scopedOrgs == null) {
+            if (eventType != null && !eventType.isBlank()) {
+                return jdbcTemplate.queryForList(
+                        "SELECT * FROM reminder_rules WHERE event_type = ? ORDER BY offset_minutes DESC",
+                        eventType.toUpperCase());
+            }
+            return jdbcTemplate.queryForList("SELECT * FROM reminder_rules ORDER BY event_type, offset_minutes DESC");
         }
+        String placeholders = String.join(",", Collections.nCopies(scopedOrgs.size(), "?"));
+        List<Object> params = new ArrayList<>(scopedOrgs);
+        StringBuilder sql = new StringBuilder(
+                "SELECT * FROM reminder_rules WHERE (organization_id IS NULL OR organization_id IN (" + placeholders + "))");
         if (eventType != null && !eventType.isBlank()) {
-            return jdbcTemplate.queryForList(
-                    "SELECT * FROM reminder_rules WHERE event_type = ? ORDER BY offset_minutes DESC",
-                    eventType.toUpperCase());
+            sql.append(" AND event_type = ?");
+            params.add(eventType.toUpperCase());
         }
-        return jdbcTemplate.queryForList("SELECT * FROM reminder_rules ORDER BY event_type, offset_minutes DESC");
+        sql.append(" ORDER BY event_type, offset_minutes DESC");
+        return jdbcTemplate.queryForList(sql.toString(), params.toArray());
     }
 
     @Transactional
     public Map<String, Object> createReminderRule(Authentication auth, Map<String, Object> body) {
+        UUID userId = scopedAccessService.currentUserId(auth);
         UUID orgId = body.get("organizationId") != null ? UUID.fromString(String.valueOf(body.get("organizationId"))) : null;
-        if (orgId != null) scopedAccessService.requireOrganizationAccess(auth, orgId);
+        if (orgId != null) {
+            scopedAccessService.requireOrganizationAccess(auth, orgId);
+        } else if (!scopedAccessService.isSuperAdmin(userId)) {
+            throw new UnauthorizedOperationException("Only Super Admin can create global reminder rules");
+        }
         String eventType = String.valueOf(body.get("eventType")).toUpperCase();
         int offsetMinutes = ((Number) body.get("offsetMinutes")).intValue();
         if (offsetMinutes < 0) throw new BusinessRuleException("offsetMinutes must be >= 0");
@@ -215,16 +269,27 @@ public class CentralSchedulerService {
                 orgId, eventType, offsetMinutes, label, !Boolean.FALSE.equals(body.get("enabled")));
         jdbcTemplate.update(
                 "INSERT INTO audit_logs (actor_user_id, action, resource_type, resource_id, organization_id) VALUES (?, 'REMINDER_RULE_CREATED', 'REMINDER_RULE', ?, ?)",
-                scopedAccessService.currentUserId(auth), row.get("id"), orgId);
+                userId, row.get("id"), orgId);
         return row;
     }
 
     @Transactional
     public Map<String, Object> updateReminderRule(Authentication auth, UUID ruleId, Map<String, Object> body) {
+        UUID userId = scopedAccessService.currentUserId(auth);
+        List<Map<String, Object>> existing = jdbcTemplate.queryForList(
+                "SELECT organization_id FROM reminder_rules WHERE id = ?", ruleId);
+        if (existing.isEmpty()) throw new ResourceNotFoundException("Reminder rule not found");
+        UUID orgId = (UUID) existing.get(0).get("organization_id");
+        if (orgId != null) {
+            scopedAccessService.requireOrganizationAccess(auth, orgId);
+        } else if (!scopedAccessService.isSuperAdmin(userId)) {
+            throw new UnauthorizedOperationException("Only Super Admin can modify global reminder rules");
+        }
+
         Integer offset = body.get("offsetMinutes") != null ? ((Number) body.get("offsetMinutes")).intValue() : null;
         if (offset != null && offset < 0) throw new BusinessRuleException("offsetMinutes must be >= 0");
         Boolean enabled = body.get("enabled") != null ? Boolean.valueOf(String.valueOf(body.get("enabled"))) : null;
-        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+        Map<String, Object> row = jdbcTemplate.queryForMap(
                 """
                 UPDATE reminder_rules
                 SET offset_minutes = COALESCE(?, offset_minutes),
@@ -234,17 +299,28 @@ public class CentralSchedulerService {
                 WHERE id = ? RETURNING *
                 """,
                 offset, body.get("reminderLabel"), enabled, ruleId);
-        if (rows.isEmpty()) throw new ResourceNotFoundException("Reminder rule not found");
-        return rows.get(0);
+        jdbcTemplate.update(
+                "INSERT INTO audit_logs (actor_user_id, action, resource_type, resource_id, organization_id) VALUES (?, 'REMINDER_RULE_UPDATED', 'REMINDER_RULE', ?, ?)",
+                userId, ruleId, orgId);
+        return row;
     }
 
     @Transactional
     public void deleteReminderRule(Authentication auth, UUID ruleId) {
-        int deleted = jdbcTemplate.update("DELETE FROM reminder_rules WHERE id = ?", ruleId);
-        if (deleted == 0) throw new ResourceNotFoundException("Reminder rule not found");
+        UUID userId = scopedAccessService.currentUserId(auth);
+        List<Map<String, Object>> existing = jdbcTemplate.queryForList(
+                "SELECT organization_id FROM reminder_rules WHERE id = ?", ruleId);
+        if (existing.isEmpty()) throw new ResourceNotFoundException("Reminder rule not found");
+        UUID orgId = (UUID) existing.get(0).get("organization_id");
+        if (orgId != null) {
+            scopedAccessService.requireOrganizationAccess(auth, orgId);
+        } else if (!scopedAccessService.isSuperAdmin(userId)) {
+            throw new UnauthorizedOperationException("Only Super Admin can delete global reminder rules");
+        }
+        jdbcTemplate.update("DELETE FROM reminder_rules WHERE id = ?", ruleId);
         jdbcTemplate.update(
-                "INSERT INTO audit_logs (actor_user_id, action, resource_type, resource_id) VALUES (?, 'REMINDER_RULE_DELETED', 'REMINDER_RULE', ?)",
-                scopedAccessService.currentUserId(auth), ruleId);
+                "INSERT INTO audit_logs (actor_user_id, action, resource_type, resource_id, organization_id) VALUES (?, 'REMINDER_RULE_DELETED', 'REMINDER_RULE', ?, ?)",
+                userId, ruleId, orgId);
     }
 
     @Transactional(readOnly = true)
@@ -253,7 +329,11 @@ public class CentralSchedulerService {
     }
 
     @Transactional
-    public Map<String, Object> updateTemplate(UUID templateId, Map<String, Object> body) {
+    public Map<String, Object> updateTemplate(Authentication auth, UUID templateId, Map<String, Object> body) {
+        UUID userId = scopedAccessService.currentUserId(auth);
+        if (!scopedAccessService.isSuperAdmin(userId)) {
+            throw new UnauthorizedOperationException("Only Super Admin can update notification templates");
+        }
         Boolean active = body.get("active") != null ? Boolean.valueOf(String.valueOf(body.get("active"))) : null;
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
                 """
@@ -267,6 +347,9 @@ public class CentralSchedulerService {
                 """,
                 body.get("titleTemplate"), body.get("bodyTemplate"), body.get("deepLinkTemplate"), active, templateId);
         if (rows.isEmpty()) throw new ResourceNotFoundException("Notification template not found");
+        jdbcTemplate.update(
+                "INSERT INTO audit_logs (actor_user_id, action, resource_type, resource_id) VALUES (?, 'NOTIFICATION_TEMPLATE_UPDATED', 'NOTIFICATION_TEMPLATE', ?)",
+                userId, templateId);
         return rows.get(0);
     }
 
@@ -355,6 +438,61 @@ public class CentralSchedulerService {
         return jdbcTemplate.queryForList(
                 "SELECT offset_minutes, reminder_label FROM reminder_rules WHERE organization_id IS NULL AND event_type = ? AND enabled = true ORDER BY offset_minutes DESC",
                 eventType);
+    }
+
+    private List<UUID> resolveAllowedOrganizations(Authentication auth, UUID requestedOrgId) {
+        UUID userId = scopedAccessService.currentUserId(auth);
+        if (scopedAccessService.isSuperAdmin(userId)) {
+            return requestedOrgId != null ? List.of(requestedOrgId) : null;
+        }
+        if (requestedOrgId != null) {
+            scopedAccessService.requireOrganizationAccess(auth, requestedOrgId);
+            return List.of(requestedOrgId);
+        }
+        Set<UUID> orgIds = new LinkedHashSet<>(jdbcTemplate.queryForList(
+                """
+                SELECT organization_id FROM organization_memberships
+                WHERE user_id = ? AND membership_status = 'ACTIVE'
+                UNION
+                SELECT organization_id FROM user_role_assignments
+                WHERE user_id = ? AND organization_id IS NOT NULL AND (expires_at IS NULL OR expires_at > now())
+                """,
+                UUID.class, userId, userId));
+        if (orgIds.isEmpty()) {
+            throw new UnauthorizedOperationException("No authorized organization access");
+        }
+        return new ArrayList<>(orgIds);
+    }
+
+    private void appendOrgScopeFilter(StringBuilder where, List<Object> params, List<UUID> scopedOrgs) {
+        if (scopedOrgs == null) return;
+        String placeholders = String.join(",", Collections.nCopies(scopedOrgs.size(), "?"));
+        where.append(" AND organization_id IN (").append(placeholders).append(")");
+        params.addAll(scopedOrgs);
+    }
+
+    private void authorizeJobRead(Authentication auth, Map<String, Object> job) {
+        UUID userId = scopedAccessService.currentUserId(auth);
+        if (scopedAccessService.isSuperAdmin(userId)) return;
+        UUID recipientId = (UUID) job.get("recipient_user_id");
+        if (userId.equals(recipientId)) return;
+        UUID orgId = (UUID) job.get("organization_id");
+        if (orgId != null) {
+            scopedAccessService.requireOrganizationAccess(auth, orgId);
+            return;
+        }
+        throw new UnauthorizedOperationException("Access denied to scheduled job");
+    }
+
+    private void authorizeJobManage(Authentication auth, Map<String, Object> job) {
+        UUID userId = scopedAccessService.currentUserId(auth);
+        if (scopedAccessService.isSuperAdmin(userId)) return;
+        UUID orgId = (UUID) job.get("organization_id");
+        if (orgId != null) {
+            scopedAccessService.requireOrganizationAccess(auth, orgId);
+            return;
+        }
+        throw new UnauthorizedOperationException("Only Super Admin can manage global jobs");
     }
 
     private String toJson(Map<String, Object> payload) {

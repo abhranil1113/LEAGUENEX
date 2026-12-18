@@ -64,24 +64,40 @@ public class CentralSchedulerWorker {
 
     @Scheduled(fixedDelayString = "${leaguenex.scheduler.poll-interval-ms:5000}")
     public int pollAndExecuteDueJobs() {
+        // Fail any expired-lease jobs that have already exhausted max_attempts
+        transactionTemplate.executeWithoutResult(status -> jdbcTemplate.update(
+                """
+                UPDATE scheduled_jobs
+                SET status = 'FAILED',
+                    last_error = COALESCE(last_error, 'Processing lease expired after max attempts'),
+                    claimed_at = NULL,
+                    lease_until = NULL,
+                    updated_at = now()
+                WHERE status = 'PROCESSING' AND lease_until < now() AND attempt_count >= max_attempts
+                """));
+
         List<Map<String, Object>> claimed = transactionTemplate.execute(status -> {
             List<Map<String, Object>> rows = jdbcTemplate.queryForList(
                     """
                     SELECT *
                     FROM scheduled_jobs
-                    WHERE (
+                    WHERE attempt_count < max_attempts
+                      AND (
                         (status = 'PENDING' AND scheduled_at <= now() AND (next_retry_at IS NULL OR next_retry_at <= now()))
                         OR (status = 'PROCESSING' AND lease_until < now())
-                    )
+                      )
                     ORDER BY scheduled_at ASC
                     LIMIT 50
                     FOR UPDATE SKIP LOCKED
                     """);
             for (Map<String, Object> row : rows) {
+                int newAttempt = ((Number) row.get("attempt_count")).intValue() + 1;
+                row.put("attempt_count", newAttempt);
                 jdbcTemplate.update(
                         """
                         UPDATE scheduled_jobs
                         SET status = 'PROCESSING',
+                            attempt_count = attempt_count + 1,
                             claimed_at = now(),
                             lease_until = now() + interval '60 seconds',
                             updated_at = now()
@@ -104,6 +120,13 @@ public class CentralSchedulerWorker {
         return processed;
     }
 
+    public boolean renewLease(UUID jobId, int additionalSeconds) {
+        int updated = jdbcTemplate.update(
+                "UPDATE scheduled_jobs SET lease_until = now() + make_interval(secs => ?), updated_at = now() WHERE id = ? AND status = 'PROCESSING'",
+                Math.max(15, additionalSeconds), jobId);
+        return updated > 0;
+    }
+
     private void processClaimedJob(Map<String, Object> job) {
         UUID jobId = (UUID) job.get("id");
         String correlationId = UUID.randomUUID().toString();
@@ -111,22 +134,22 @@ public class CentralSchedulerWorker {
         String aggregateType = String.valueOf(job.get("aggregate_type"));
         UUID aggregateId = (UUID) job.get("aggregate_id");
         UUID recipientId = (UUID) job.get("recipient_user_id");
-        int attempt = ((Number) job.get("attempt_count")).intValue() + 1;
+        int attempt = ((Number) job.get("attempt_count")).intValue();
         int maxAttempts = ((Number) job.get("max_attempts")).intValue();
+        Instant eventStartAt = ((Timestamp) job.get("event_start_at")).toInstant();
 
         try {
             if (!isAggregateEligible(aggregateType, aggregateId)) {
-                transactionTemplate.executeWithoutResult(status -> {
-                    jdbcTemplate.update(
-                            "UPDATE scheduled_jobs SET status = 'CANCELLED', last_error = 'Aggregate cancelled or completed', claimed_at = NULL, lease_until = NULL, updated_at = now() WHERE id = ?",
-                            jobId);
-                    recordExecution(jobId, attempt, "CANCELLED", "Aggregate no longer eligible", correlationId);
-                });
+                cancelClaimedJob(jobId, attempt, "Aggregate no longer eligible", correlationId);
+                return;
+            }
+            if (eventStartAt.isBefore(Instant.now().minusSeconds(300))) {
+                cancelClaimedJob(jobId, attempt, "Event start time has already passed", correlationId);
                 return;
             }
 
             if (recipientId == null) {
-                markCompleted(jobId, attempt, correlationId);
+                transactionTemplate.executeWithoutResult(status -> markCompleted(jobId, attempt, correlationId));
                 return;
             }
 
@@ -135,16 +158,28 @@ public class CentralSchedulerWorker {
             if (templateRenderer.isWithinQuietHours(
                     Instant.now(), timezone, (Time) pref.get("quiet_hours_start"), (Time) pref.get("quiet_hours_end"))) {
                 Instant deferTo = Instant.now().plusSeconds(900);
+                // Do not postpone past event start; cancel if event starts before deferral window
+                if (deferTo.isAfter(eventStartAt)) {
+                    cancelClaimedJob(jobId, attempt, "Suppressed: quiet hours overlap event start", correlationId);
+                    return;
+                }
                 transactionTemplate.executeWithoutResult(status -> {
                     jdbcTemplate.update(
-                            "UPDATE scheduled_jobs SET status = 'PENDING', next_retry_at = ?, claimed_at = NULL, lease_until = NULL, updated_at = now() WHERE id = ?",
+                            """
+                            UPDATE scheduled_jobs
+                            SET status = 'PENDING',
+                                attempt_count = GREATEST(0, attempt_count - 1),
+                                next_retry_at = ?,
+                                claimed_at = NULL,
+                                lease_until = NULL,
+                                updated_at = now()
+                            WHERE id = ? AND status = 'PROCESSING'
+                            """,
                             Timestamp.from(deferTo), jobId);
                     recordExecution(jobId, attempt, "RETRY_SCHEDULED", "Deferred due to user quiet hours", correlationId);
                 });
                 return;
             }
-
-            Instant eventStartAt = ((Timestamp) job.get("event_start_at")).toInstant();
             String reminderLabel = String.valueOf(job.get("reminder_label"));
             Map<String, Object> payload = parsePayload(job.get("payload"));
             String recipientName = String.valueOf(pref.getOrDefault("full_name", "Member"));
@@ -202,20 +237,30 @@ public class CentralSchedulerWorker {
                 notificationId, channel, correlationId, idemKey);
     }
 
+    private void cancelClaimedJob(UUID jobId, int attempt, String reason, String correlationId) {
+        transactionTemplate.executeWithoutResult(status -> {
+            jdbcTemplate.update(
+                    "UPDATE scheduled_jobs SET status = 'CANCELLED', last_error = ?, claimed_at = NULL, lease_until = NULL, updated_at = now() WHERE id = ? AND status = 'PROCESSING'",
+                    reason, jobId);
+            recordExecution(jobId, attempt, "CANCELLED", reason, correlationId);
+        });
+    }
+
     private void markCompleted(UUID jobId, int attempt, String correlationId) {
-        jdbcTemplate.update(
+        int updated = jdbcTemplate.update(
                 """
                 UPDATE scheduled_jobs
                 SET status = 'COMPLETED',
-                    attempt_count = ?,
                     claimed_at = NULL,
                     lease_until = NULL,
                     completed_at = now(),
                     updated_at = now()
-                WHERE id = ?
+                WHERE id = ? AND status = 'PROCESSING'
                 """,
-                attempt, jobId);
-        recordExecution(jobId, attempt, "COMPLETED", null, correlationId);
+                jobId);
+        if (updated > 0) {
+            recordExecution(jobId, attempt, "COMPLETED", null, correlationId);
+        }
     }
 
     private void handleFailure(UUID jobId, int attempt, int maxAttempts, String error, String correlationId) {

@@ -79,4 +79,21 @@ describe('SchedulerAutomationPage', () => {
     expect(screen.getByText('Notification & Timezone Preferences')).toBeTruthy();
     expect(screen.queryByText('Total Jobs')).toBeNull();
   });
+
+  it('displays error alert when scheduler API fails', async () => {
+    const api = buildMockApi();
+    api.disciplineNotifyAnalytics.getMyUpcomingSchedule = vi.fn().mockRejectedValue(new Error('Scheduler unavailable'));
+    mockUseAuth.mockReturnValue({
+      api,
+      hasPermission: () => false,
+    });
+
+    render(
+      <MemoryRouter>
+        <SchedulerAutomationPage />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => expect(screen.getByText('Scheduler unavailable')).toBeTruthy());
+  });
 });
