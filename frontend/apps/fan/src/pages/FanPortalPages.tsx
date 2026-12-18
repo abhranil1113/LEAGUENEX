@@ -4,12 +4,11 @@ import { CheckCircle2, Heart, Radio, ShieldCheck, Trophy, UserCheck, Vote } from
 
 export function FanRegisterPage() {
   const { api } = useAuth();
-  const [fullName, setFullName] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
-  const [favoriteSport, setFavoriteSport] = useState('FOOTBALL');
-  const [country, setCountry] = useState('');
   const [token, setToken] = useState<string | null>(null);
   const [verifyCode, setVerifyCode] = useState('');
   const [message, setMessage] = useState<string | null>(null);
@@ -23,12 +22,11 @@ export function FanRegisterPage() {
     setMessage(null);
     try {
       const res = await api.fanPortal.register({
-        fullName,
+        firstName,
+        lastName,
         email,
         password,
         displayName: displayName || undefined,
-        favoriteSport: favoriteSport || undefined,
-        country: country || undefined,
       });
       const devToken = (res.verificationToken as string) || '';
       setToken(devToken);
@@ -61,12 +59,11 @@ export function FanRegisterPage() {
       {message && <div style={{ padding: 10, background: '#ecfdf5', color: '#065f46', borderRadius: 8, marginBottom: 12 }}>{message}</div>}
       {error && <div style={{ padding: 10, background: '#fef2f2', color: '#991b1b', borderRadius: 8, marginBottom: 12 }}>{error}</div>}
       <form onSubmit={handleRegister} style={{ display: 'grid', gap: 10 }}>
-        <input required placeholder="Full Name" value={fullName} onChange={(e) => setFullName(e.target.value)} style={{ padding: 10, borderRadius: 6, border: '1px solid #d1d5db' }} />
+        <input required placeholder="First Name" value={firstName} onChange={(e) => setFirstName(e.target.value)} style={{ padding: 10, borderRadius: 6, border: '1px solid #d1d5db' }} />
+        <input required placeholder="Last Name" value={lastName} onChange={(e) => setLastName(e.target.value)} style={{ padding: 10, borderRadius: 6, border: '1px solid #d1d5db' }} />
         <input required type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} style={{ padding: 10, borderRadius: 6, border: '1px solid #d1d5db' }} />
         <input required type="password" placeholder="Password (min 8 chars)" value={password} onChange={(e) => setPassword(e.target.value)} style={{ padding: 10, borderRadius: 6, border: '1px solid #d1d5db' }} />
         <input placeholder="Display Name (optional)" value={displayName} onChange={(e) => setDisplayName(e.target.value)} style={{ padding: 10, borderRadius: 6, border: '1px solid #d1d5db' }} />
-        <input placeholder="Favorite Sport (e.g. FOOTBALL, CRICKET)" value={favoriteSport} onChange={(e) => setFavoriteSport(e.target.value)} style={{ padding: 10, borderRadius: 6, border: '1px solid #d1d5db' }} />
-        <input placeholder="Country" value={country} onChange={(e) => setCountry(e.target.value)} style={{ padding: 10, borderRadius: 6, border: '1px solid #d1d5db' }} />
         <button disabled={busy} type="submit" style={{ padding: 10, borderRadius: 6, border: 'none', background: '#7c3aed', color: '#fff', fontWeight: 600, cursor: 'pointer' }}>
           {busy ? 'Creating...' : 'Create Fan Account'}
         </button>

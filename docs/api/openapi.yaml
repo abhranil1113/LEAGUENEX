@@ -15729,43 +15729,43 @@ paths:
       responses:
         '200':
           description: Success
-  /api/v1/api/v1/admin/fans:
+  /api/v1/admin/fans:
     get:
       tags:
       - Fans Portal
-      summary: GET /api/v1/api/v1/admin/fans
+      summary: GET /api/v1/admin/fans
       responses:
         '200':
           description: Success
-  /api/v1/api/v1/admin/fans/audit-logs:
+  /api/v1/admin/fans/audit-logs:
     get:
       tags:
       - Fans Portal
-      summary: GET /api/v1/api/v1/admin/fans/audit-logs
+      summary: GET /api/v1/admin/fans/audit-logs
       responses:
         '200':
           description: Success
-  /api/v1/api/v1/admin/fans/export:
+  /api/v1/admin/fans/export:
     get:
       tags:
       - Fans Portal
-      summary: GET /api/v1/api/v1/admin/fans/export
+      summary: GET /api/v1/admin/fans/export
       responses:
         '200':
           description: Success
-  /api/v1/api/v1/admin/fans/stats:
+  /api/v1/admin/fans/stats:
     get:
       tags:
       - Fans Portal
-      summary: GET /api/v1/api/v1/admin/fans/stats
+      summary: GET /api/v1/admin/fans/stats
       responses:
         '200':
           description: Success
-  /api/v1/api/v1/admin/fans/{fanUserId}:
+  /api/v1/admin/fans/{fanUserId}:
     get:
       tags:
       - Fans Portal
-      summary: GET /api/v1/api/v1/admin/fans/{fanUserId}
+      summary: GET /api/v1/admin/fans/{fanUserId}
       responses:
         '200':
           description: Success
@@ -15775,11 +15775,11 @@ paths:
         required: true
         schema:
           type: string
-  /api/v1/api/v1/admin/fans/{fanUserId}/status:
+  /api/v1/admin/fans/{fanUserId}/status:
     patch:
       tags:
       - Fans Portal
-      summary: PATCH /api/v1/api/v1/admin/fans/{fanUserId}/status
+      summary: PATCH /api/v1/admin/fans/{fanUserId}/status
       responses:
         '200':
           description: Success

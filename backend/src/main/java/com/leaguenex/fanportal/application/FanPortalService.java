@@ -405,7 +405,8 @@ public class FanPortalService {
         int offset = safePage * safeSize;
 
         String orderCol = switch (sortBy == null ? "" : sortBy) {
-            case "fullName" -> "u.full_name";
+            case "firstName" -> "u.first_name";
+            case "lastName" -> "u.last_name";
             case "email" -> "u.email";
             case "status" -> "fp.account_status";
             default -> "fp.created_at";
@@ -420,10 +421,23 @@ public class FanPortalService {
         }
         if (search != null && !search.isBlank()) {
             String like = "%" + search.trim().toLowerCase() + "%";
-            where.append(" AND (LOWER(u.full_name) LIKE ? OR LOWER(u.email) LIKE ? OR LOWER(COALESCE(fp.display_name,'')) LIKE ?) ");
+            where.append(" AND (LOWER(u.first_name) LIKE ? OR LOWER(u.last_name) LIKE ? OR LOWER(u.email) LIKE ? OR LOWER(fp.display_name) LIKE ?) ");
             params.add(like);
             params.add(like);
             params.add(like);
+            params.add(like);
+        }
+
+        if (!scopedAccessService.isSuperAdmin()) {
+            Set<UUID> leagueIds = scopedAccessService.authorizedLeagueIds();
+            if (leagueIds.isEmpty()) {
+                return Map.of("content", List.of(), "page", safePage, "size", safeSize, "totalElements", 0L);
+            }
+            String placeholders = String.join(",", Collections.nCopies(leagueIds.size(), "?"));
+            where.append(" AND (EXISTS (SELECT 1 FROM fan_poll_question_votes v JOIN fan_polls p ON p.id = v.poll_id WHERE v.user_id = fp.user_id AND p.league_id IN (" + placeholders + ")) " +
+                    "OR EXISTS (SELECT 1 FROM fan_follows ff JOIN clubs c ON c.id = ff.target_id WHERE ff.user_id = fp.user_id AND ff.target_type = 'CLUB' AND c.organization_id IN (SELECT organization_id FROM leagues WHERE id IN (" + placeholders + ")))) ");
+            params.addAll(leagueIds);
+            params.addAll(leagueIds);
         }
 
         Long total = jdbcTemplate.queryForObject(
@@ -436,7 +450,7 @@ public class FanPortalService {
         queryParams.add(offset);
 
         List<Map<String, Object>> content = jdbcTemplate.queryForList(
-                "SELECT fp.id, fp.user_id, u.full_name, u.email, fp.display_name, fp.favorite_sport, fp.country, " +
+                "SELECT fp.user_id, u.first_name, u.last_name, u.email, fp.display_name, fp.favorite_sport_id, " +
                         "fp.account_status, fp.email_verified, fp.created_at, fp.updated_at " +
                         "FROM fan_profiles fp JOIN users u ON u.id = fp.user_id " +
                         where + " ORDER BY " + orderCol + " " + dir + " LIMIT ? OFFSET ?",
@@ -462,7 +476,7 @@ public class FanPortalService {
                     COUNT(*) AS total_fans,
                     COUNT(*) FILTER (WHERE account_status = 'ACTIVE') AS active_fans,
                     COUNT(*) FILTER (WHERE account_status = 'SUSPENDED') AS suspended_fans,
-                    COUNT(*) FILTER (WHERE account_status = 'DEACTIVATED') AS deactivated_fans,
+                    COUNT(*) FILTER (WHERE account_status = 'INACTIVE') AS inactive_fans,
                     COUNT(*) FILTER (WHERE email_verified = TRUE) AS verified_fans
                 FROM fan_profiles
                 """);
@@ -478,24 +492,41 @@ public class FanPortalService {
     public Map<String, Object> adminGetFanDetail(UUID fanUserId) {
         requireSuperAdminOrLeagueAdmin();
         List<Map<String, Object>> profiles = jdbcTemplate.queryForList(
-                "SELECT fp.id, fp.user_id, u.full_name, u.email, fp.display_name, fp.favorite_sport, fp.country, " +
+                "SELECT fp.user_id, u.first_name, u.last_name, u.email, fp.display_name, fp.favorite_sport_id, " +
                         "fp.bio, fp.account_status, fp.email_verified, fp.created_at, fp.updated_at " +
                         "FROM fan_profiles fp JOIN users u ON u.id = fp.user_id WHERE fp.user_id = ?",
                 fanUserId);
         if (profiles.isEmpty()) {
             throw new NotFoundException("Fan profile not found");
         }
+        if (!scopedAccessService.isSuperAdmin()) {
+            Set<UUID> leagueIds = scopedAccessService.authorizedLeagueIds();
+            if (leagueIds.isEmpty()) {
+                throw new ForbiddenException("No authorized league scope");
+            }
+            String placeholders = String.join(",", Collections.nCopies(leagueIds.size(), "?"));
+            List<Object> scopeParams = new ArrayList<>();
+            scopeParams.add(fanUserId);
+            scopeParams.addAll(leagueIds);
+            Long inScope = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM fan_poll_question_votes v JOIN fan_polls p ON p.id = v.poll_id WHERE v.user_id = ? AND p.league_id IN (" + placeholders + ")",
+                    Long.class,
+                    scopeParams.toArray());
+            if (inScope == null || inScope == 0) {
+                throw new ForbiddenException("Fan is outside your authorized league scope");
+            }
+        }
         List<Map<String, Object>> follows = jdbcTemplate.queryForList(
-                "SELECT id, target_type, target_id, created_at FROM fan_follows WHERE fan_user_id = ? ORDER BY created_at DESC",
+                "SELECT id, target_type, target_id, created_at FROM fan_follows WHERE user_id = ? ORDER BY created_at DESC",
                 fanUserId);
         List<Map<String, Object>> votingHistory = jdbcTemplate.queryForList("""
-                SELECT v.id, v.poll_id, p.title AS poll_title, v.question_id, q.prompt AS question_prompt,
-                       v.option_id, o.label AS option_label, v.created_at
+                SELECT v.id, v.poll_id, p.title AS poll_title, v.question_id, q.question_text,
+                       v.option_id, o.option_text, v.created_at
                 FROM fan_poll_question_votes v
                 JOIN fan_polls p ON p.id = v.poll_id
                 LEFT JOIN fan_poll_questions q ON q.id = v.question_id
                 JOIN fan_poll_options o ON o.id = v.option_id
-                WHERE v.fan_user_id = ?
+                WHERE v.user_id = ?
                 ORDER BY v.created_at DESC
                 """, fanUserId);
 
@@ -510,7 +541,7 @@ public class FanPortalService {
     public Map<String, Object> adminUpdateFanStatus(UUID fanUserId, String newStatus, String reason) {
         requireSuperAdmin();
         String normalized = newStatus == null ? "" : newStatus.trim().toUpperCase();
-        if (!Set.of("ACTIVE", "SUSPENDED", "DEACTIVATED").contains(normalized)) {
+        if (!Set.of("ACTIVE", "SUSPENDED", "INACTIVE").contains(normalized)) {
             throw new BadRequestException("Invalid fan account status: " + newStatus);
         }
         int updated = jdbcTemplate.update(
@@ -550,10 +581,10 @@ public class FanPortalService {
     public List<Map<String, Object>> adminExportFansReport() {
         requireSuperAdminOrLeagueAdmin();
         return jdbcTemplate.queryForList("""
-                SELECT fp.user_id, u.full_name, u.email, fp.display_name, fp.favorite_sport, fp.country,
+                SELECT fp.user_id, u.first_name, u.last_name, u.email, fp.display_name, fp.favorite_sport_id,
                        fp.account_status, fp.email_verified, fp.created_at,
-                       (SELECT COUNT(*) FROM fan_follows ff WHERE ff.fan_user_id = fp.user_id) AS follow_count,
-                       (SELECT COUNT(*) FROM fan_poll_question_votes fv WHERE fv.fan_user_id = fp.user_id) AS vote_count
+                       (SELECT COUNT(*) FROM fan_follows ff WHERE ff.user_id = fp.user_id) AS follow_count,
+                       (SELECT COUNT(*) FROM fan_poll_question_votes fv WHERE fv.user_id = fp.user_id) AS vote_count
                 FROM fan_profiles fp
                 JOIN users u ON u.id = fp.user_id
                 ORDER BY fp.created_at DESC

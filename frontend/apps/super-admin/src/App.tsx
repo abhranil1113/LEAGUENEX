@@ -39,6 +39,7 @@ import { SuperAdminDashboard } from './pages/SuperAdminDashboard';
 import { UsersAndRolesPage } from './pages/UsersAndRolesPage';
 import { OrganizationsAndSportsPage } from './pages/OrganizationsAndSportsPage';
 import { SystemOpsPage } from './pages/SystemOpsPage';
+import { FanManagementPage } from './pages/FanManagementPage';
 
 const BRANDING: PortalBranding = {
   appName: 'LEAGUENEX',
@@ -71,6 +72,7 @@ const NAV_GROUPS: NavGroup[] = [
     defaultOpen: true,
     items: [
       { to: '/users', label: 'Users & Roles', icon: <Users size={17} />, permission: 'IDENTITY_MANAGE' },
+      { to: '/fans', label: 'Global Fan Management', icon: <Users size={17} />, permission: 'IDENTITY_MANAGE' },
     ],
   },
   {
@@ -124,6 +126,7 @@ export function App() {
           <Route path="/performance-points" element={<PortalFrame><PerformancePointsPage /></PortalFrame>} />
           <Route path="/hub" element={<PortalFrame><PlatformHubPage /></PortalFrame>} />
           <Route path="/users" element={<PortalFrame><UsersAndRolesPage /></PortalFrame>} />
+          <Route path="/fans" element={<PortalFrame><FanManagementPage /></PortalFrame>} />
           <Route path="/orgs-sports" element={<PortalFrame><OrganizationsAndSportsPage /></PortalFrame>} />
           <Route path="/system-ops" element={<PortalFrame><SystemOpsPage /></PortalFrame>} />
           <Route path="/files" element={<PortalFrame><FileVaultPage canScan /></PortalFrame>} />

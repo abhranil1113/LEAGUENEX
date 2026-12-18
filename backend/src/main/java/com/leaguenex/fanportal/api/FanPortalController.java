@@ -171,7 +171,7 @@ public class FanPortalController {
         return ResponseEntity.ok(ApiResponse.ok(service.adminGetPollVoters(pollId)));
     }
 
-    @GetMapping("/api/v1/admin/fans")
+    @GetMapping("/admin/fans")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN','LEAGUE_ADMIN')")
     public ResponseEntity<ApiResponse<Map<String, Object>>> adminListFans(
             @RequestParam(required = false) String search,
@@ -183,19 +183,19 @@ public class FanPortalController {
         return ResponseEntity.ok(ApiResponse.ok(service.adminListFans(search, status, sortBy, sortDir, page, size)));
     }
 
-    @GetMapping("/api/v1/admin/fans/stats")
+    @GetMapping("/admin/fans/stats")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN','LEAGUE_ADMIN','CLUB_ADMIN')")
     public ResponseEntity<ApiResponse<Map<String, Object>>> adminGetFanStats() {
         return ResponseEntity.ok(ApiResponse.ok(service.adminGetFanStats()));
     }
 
-    @GetMapping("/api/v1/admin/fans/{fanUserId}")
+    @GetMapping("/admin/fans/{fanUserId}")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN','LEAGUE_ADMIN')")
     public ResponseEntity<ApiResponse<Map<String, Object>>> adminGetFanDetail(@PathVariable UUID fanUserId) {
         return ResponseEntity.ok(ApiResponse.ok(service.adminGetFanDetail(fanUserId)));
     }
 
-    @PatchMapping("/api/v1/admin/fans/{fanUserId}/status")
+    @PatchMapping("/admin/fans/{fanUserId}/status")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ResponseEntity<ApiResponse<Map<String, Object>>> adminUpdateFanStatus(
             @PathVariable UUID fanUserId,
@@ -204,14 +204,14 @@ public class FanPortalController {
                 service.adminUpdateFanStatus(fanUserId, body.get("status"), body.get("reason"))));
     }
 
-    @GetMapping("/api/v1/admin/fans/audit-logs")
+    @GetMapping("/admin/fans/audit-logs")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> adminListFanAuditLogs(
             @RequestParam(defaultValue = "100") int limit) {
         return ResponseEntity.ok(ApiResponse.ok(service.adminListFanAuditLogs(limit)));
     }
 
-    @GetMapping("/api/v1/admin/fans/export")
+    @GetMapping("/admin/fans/export")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN','LEAGUE_ADMIN')")
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> adminExportFansReport() {
         return ResponseEntity.ok(ApiResponse.ok(service.adminExportFansReport()));

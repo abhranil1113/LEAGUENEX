@@ -4,12 +4,11 @@ import { unwrap } from '../http';
 export function createFanPortalApi(http: AxiosInstance) {
   return {
     register: (body: {
-      fullName: string;
+      firstName: string;
+      lastName: string;
       email: string;
       password: string;
       displayName?: string;
-      favoriteSport?: string;
-      country?: string;
     }) => unwrap<Record<string, unknown>>(http.post('/api/v1/fan-portal/auth/register', body)),
 
     verifyEmail: (body: { token: string }) =>
