@@ -81,40 +81,8 @@ public class AuthService {
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
-        String normalizedEmail = request.email().trim().toLowerCase();
-        if (userRepository.existsActiveByEmail(normalizedEmail)) {
-            throw new BusinessRuleException("Email is already registered");
-        }
-
-        User user = new User();
-        user.setEmail(normalizedEmail);
-        user.setPasswordHash(passwordEncoder.encode(request.password()));
-        user.setFirstName(request.firstName().trim());
-        user.setLastName(request.lastName().trim());
-        user.setPhoneNumber(request.phoneNumber());
-        user.setStatus("ACTIVE");
-        user.setLastLoginAt(Instant.now());
-        user = userRepository.save(user);
-
-        jdbcTemplate.update(
-                "INSERT INTO user_preferences (user_id) VALUES (?) ON CONFLICT (user_id) DO NOTHING",
-                user.getId()
-        );
-
-        // Public self-registration grants only the non-privileged ATHLETE onboarding role.
-        int assigned = jdbcTemplate.update(
-                """
-                INSERT INTO user_role_assignments (user_id, role_id)
-                SELECT ?, r.id FROM roles r WHERE r.code = 'ATHLETE'
-                ON CONFLICT DO NOTHING
-                """,
-                user.getId()
-        );
-        if (assigned == 0) {
-            throw new IllegalStateException("Default ATHLETE role is not configured");
-        }
-
-        return issueTokens(user, "signup");
+        throw new BusinessRuleException(
+                "Public athlete self-registration is disabled. Contact your Club Admin to provision an athlete account.");
     }
 
     @Transactional

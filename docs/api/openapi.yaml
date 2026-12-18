@@ -14826,6 +14826,366 @@ paths:
           application/json:
             schema:
               type: object
+  /api/v1/athletes/me/complete-password-reset:
+    post:
+      tags:
+      - Athlete Provisioning & QR Identity
+      summary: POST /api/v1/athletes/me/complete-password-reset
+      responses:
+        '200':
+          description: Success
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/athletes/provision-account:
+    post:
+      tags:
+      - Athlete Provisioning & QR Identity
+      summary: POST /api/v1/athletes/provision-account
+      responses:
+        '200':
+          description: Success
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/athletes/qr/scan/{qrToken}:
+    get:
+      tags:
+      - Athlete Provisioning & QR Identity
+      summary: GET /api/v1/athletes/qr/scan/{qrToken}
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: qrToken
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/athletes/qr/verify/{qrToken}:
+    get:
+      tags:
+      - Athlete Provisioning & QR Identity
+      summary: GET /api/v1/athletes/qr/verify/{qrToken}
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: qrToken
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/athletes/{athleteId}/ban:
+    post:
+      tags:
+      - Athlete Provisioning & QR Identity
+      summary: POST /api/v1/athletes/{athleteId}/ban
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: athleteId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/athletes/{athleteId}/complete-profile:
+    put:
+      tags:
+      - Athlete Provisioning & QR Identity
+      summary: PUT /api/v1/athletes/{athleteId}/complete-profile
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: athleteId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/athletes/{athleteId}/discipline-summary:
+    get:
+      tags:
+      - Athlete Provisioning & QR Identity
+      summary: GET /api/v1/athletes/{athleteId}/discipline-summary
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: athleteId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/athletes/{athleteId}/qr/generate:
+    post:
+      tags:
+      - Athlete Provisioning & QR Identity
+      summary: POST /api/v1/athletes/{athleteId}/qr/generate
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: athleteId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/athletes/{athleteId}/qr/revoke:
+    post:
+      tags:
+      - Athlete Provisioning & QR Identity
+      summary: POST /api/v1/athletes/{athleteId}/qr/revoke
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: athleteId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/chat/groups:
+    post:
+      tags:
+      - Coach Announcements & Private Chat
+      summary: POST /api/v1/chat/groups
+      responses:
+        '200':
+          description: Success
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+    get:
+      tags:
+      - Coach Announcements & Private Chat
+      summary: GET /api/v1/chat/groups
+      responses:
+        '200':
+          description: Success
+  /api/v1/chat/groups/{groupId}/members:
+    post:
+      tags:
+      - Coach Announcements & Private Chat
+      summary: POST /api/v1/chat/groups/{groupId}/members
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/chat/groups/{groupId}/members/{userId}:
+    delete:
+      tags:
+      - Coach Announcements & Private Chat
+      summary: DELETE /api/v1/chat/groups/{groupId}/members/{userId}
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/chat/groups/{groupId}/messages:
+    post:
+      tags:
+      - Coach Announcements & Private Chat
+      summary: POST /api/v1/chat/groups/{groupId}/messages
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+    get:
+      tags:
+      - Coach Announcements & Private Chat
+      summary: GET /api/v1/chat/groups/{groupId}/messages
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/chat/groups/{groupId}/retention:
+    patch:
+      tags:
+      - Coach Announcements & Private Chat
+      summary: PATCH /api/v1/chat/groups/{groupId}/retention
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/chat/messages/{messageId}:
+    delete:
+      tags:
+      - Coach Announcements & Private Chat
+      summary: DELETE /api/v1/chat/messages/{messageId}
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: messageId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/coach/announcements:
+    post:
+      tags:
+      - Coach Announcements & Private Chat
+      summary: POST /api/v1/coach/announcements
+      responses:
+        '200':
+          description: Success
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+    get:
+      tags:
+      - Coach Announcements & Private Chat
+      summary: GET /api/v1/coach/announcements
+      responses:
+        '200':
+          description: Success
+  /api/v1/live-scorecard/matches/{matchId}/score:
+    post:
+      tags:
+      - Universal Live Scorecard
+      summary: POST /api/v1/live-scorecard/matches/{matchId}/score
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: matchId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/live-scorecard/matches/{matchId}/start:
+    post:
+      tags:
+      - Universal Live Scorecard
+      summary: POST /api/v1/live-scorecard/matches/{matchId}/start
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: matchId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/public/live-scorecard/matches:
+    get:
+      tags:
+      - Universal Live Scorecard
+      summary: GET /api/v1/public/live-scorecard/matches
+      responses:
+        '200':
+          description: Success
+  /api/v1/public/live-scorecard/matches/{matchId}:
+    get:
+      tags:
+      - Universal Live Scorecard
+      summary: GET /api/v1/public/live-scorecard/matches/{matchId}
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: matchId
+        in: path
+        required: true
+        schema:
+          type: string
 components:
   securitySchemes:
     bearerAuth:

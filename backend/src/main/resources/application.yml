@@ -141,6 +141,16 @@ leaguenex:
     sync:
       enabled: ${SCHEDULER_SYNC_ENABLED:true}
       sync-interval-ms: ${SCHEDULER_SYNC_INTERVAL_MS:300000}
+  qr:
+    enabled: ${QR_ENABLED:true}
+    issuer: ${QR_ISSUER:LEAGUENEX}
+    token-secret: ${QR_TOKEN_SECRET:change-me-in-env}
+    token-expiry-days: ${QR_TOKEN_EXPIRY_DAYS:365}
+    public-base-url: ${QR_PUBLIC_BASE_URL:http://localhost:5177/athlete/verify}
+    token-length: ${QR_TOKEN_LENGTH:32}
+    image-format: ${QR_IMAGE_FORMAT:PNG}
+    image-size: ${QR_IMAGE_SIZE:400}
+    image-directory: ${QR_IMAGE_DIRECTORY:uploads/athlete-qr}
   storage:
     type: ${FILE_STORAGE_TYPE:local}
     path: ${FILE_STORAGE_PATH:./uploads}

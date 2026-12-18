@@ -84,6 +84,8 @@ public class SecurityConfig {
                         ).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/sports", "/api/v1/sports/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/standings", "/api/v1/standings/*").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/public/live-scorecard/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/athletes/qr/verify/**").permitAll()
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)

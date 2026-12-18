@@ -18,6 +18,7 @@ import {
   FileVaultPage,
   ForgotPasswordPage,
   IntelligenceSuitePage,
+  LiveScorecardPage,
   LoginPage,
   MatchLiveConsolePage,
   NavGroup,
@@ -31,6 +32,7 @@ import {
   SchedulerAutomationPage,
   SearchPage,
   StandingsRankingsPage,
+  TeamCommunicationPage,
 } from '@leaguenex/shared';
 import { SuperAdminDashboard } from './pages/SuperAdminDashboard';
 import { UsersAndRolesPage } from './pages/UsersAndRolesPage';
@@ -56,6 +58,8 @@ const NAV_GROUPS: NavGroup[] = [
       { to: '/notifications', label: 'Notifications', icon: <Bell size={17} /> },
       { to: '/scheduler', label: 'Scheduler & Reminders', icon: <Activity size={17} /> },
       { to: '/intelligence', label: 'Intelligence Suite', icon: <Trophy size={17} /> },
+      { to: '/live-scorecard', label: 'Live Scorecard', icon: <Activity size={17} /> },
+      { to: '/communication', label: 'Announcements & Chat', icon: <Bell size={17} /> },
       { to: '/hub', label: 'Community & ML Hub', icon: <Bell size={17} /> },
     ],
   },
@@ -113,6 +117,8 @@ export function App() {
           <Route path="/notifications" element={<PortalFrame><NotificationsPage /></PortalFrame>} />
           <Route path="/scheduler" element={<PortalFrame><SchedulerAutomationPage /></PortalFrame>} />
           <Route path="/intelligence" element={<PortalFrame><IntelligenceSuitePage /></PortalFrame>} />
+          <Route path="/live-scorecard" element={<PortalFrame><LiveScorecardPage /></PortalFrame>} />
+          <Route path="/communication" element={<PortalFrame><TeamCommunicationPage /></PortalFrame>} />
           <Route path="/hub" element={<PortalFrame><PlatformHubPage /></PortalFrame>} />
           <Route path="/users" element={<PortalFrame><UsersAndRolesPage /></PortalFrame>} />
           <Route path="/orgs-sports" element={<PortalFrame><OrganizationsAndSportsPage /></PortalFrame>} />

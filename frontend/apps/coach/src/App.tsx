@@ -5,7 +5,9 @@ import {
   AuthProvider,
   ForgotPasswordPage,
   IntelligenceSuitePage,
+  LiveScorecardPage,
   LoginPage,
+  TeamCommunicationPage,
   MatchLiveConsolePage,
   NavGroup,
   NotificationsPage,
@@ -41,6 +43,8 @@ const NAV_GROUPS: NavGroup[] = [
       { to: '/notifications', label: 'Notifications', icon: <Bell size={17} /> },
       { to: '/scheduler', label: 'Training Schedule', icon: <Bell size={17} /> },
       { to: '/intelligence', label: 'Intelligence Suite', icon: <Bell size={17} /> },
+      { to: '/live-scorecard', label: 'Live Scorecard', icon: <Bell size={17} /> },
+      { to: '/communication', label: 'Announcements & Chat', icon: <Bell size={17} /> },
       { to: '/hub', label: 'Community & ML Hub', icon: <Bell size={17} /> },
     ],
   },
@@ -81,6 +85,8 @@ export function App() {
           <Route path="/notifications" element={<PortalFrame><NotificationsPage /></PortalFrame>} />
           <Route path="/scheduler" element={<PortalFrame><SchedulerAutomationPage /></PortalFrame>} />
           <Route path="/intelligence" element={<PortalFrame><IntelligenceSuitePage /></PortalFrame>} />
+          <Route path="/live-scorecard" element={<PortalFrame><LiveScorecardPage /></PortalFrame>} />
+          <Route path="/communication" element={<PortalFrame><TeamCommunicationPage /></PortalFrame>} />
           <Route path="/hub" element={<PortalFrame><PlatformHubPage /></PortalFrame>} />
           <Route path="/roster" element={<PortalFrame><CoachRosterPage /></PortalFrame>} />
           <Route path="/matches" element={<PortalFrame><MatchLiveConsolePage /></PortalFrame>} />
