@@ -18,3 +18,6 @@ export * from './pages/LiveScorecardPage';
 export * from './pages/TeamCommunicationPage';
 export * from './pages/PerformancePointsPage';
 export * from './pages/HealthAndTrainingPages';
+export * from './storage/storage.types';
+export * from './storage/uploadManager';
+export * from './components/FileUpload';

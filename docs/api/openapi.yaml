@@ -16386,6 +16386,93 @@ paths:
         required: true
         schema:
           type: string
+  /api/v1/files/uploads/initiate:
+    post:
+      tags:
+      - Presigned File Storage
+      summary: POST /api/v1/files/uploads/initiate
+      responses:
+        '200':
+          description: Success
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/files/uploads/{uploadId}/abort:
+    post:
+      tags:
+      - Presigned File Storage
+      summary: POST /api/v1/files/uploads/{uploadId}/abort
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: uploadId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/files/uploads/{uploadId}/complete:
+    post:
+      tags:
+      - Presigned File Storage
+      summary: POST /api/v1/files/uploads/{uploadId}/complete
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: uploadId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/files/uploads/{uploadId}/parts/{partNumber}/url:
+    get:
+      tags:
+      - Presigned File Storage
+      summary: GET /api/v1/files/uploads/{uploadId}/parts/{partNumber}/url
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: uploadId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: partNumber
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/files/{fileId}/download-url:
+    get:
+      tags:
+      - Presigned File Storage
+      summary: GET /api/v1/files/{fileId}/download-url
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: fileId
+        in: path
+        required: true
+        schema:
+          type: string
 components:
   securitySchemes:
     bearerAuth:
