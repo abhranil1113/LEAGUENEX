@@ -59,6 +59,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { to: '/clubs', label: 'Clubs & Teams', icon: <Shield size={17} />, permission: 'CLUB_READ' },
       { to: '/athletes', label: 'Athletes & Registrations', icon: <Users size={17} />, permission: 'ATHLETE_READ' },
+      { to: '/training-attendance', label: 'Training & Attendance', icon: <Users size={17} />, permission: 'CLUB_READ' },
     ],
   },
   {

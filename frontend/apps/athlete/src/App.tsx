@@ -56,6 +56,8 @@ const NAV_GROUPS: NavGroup[] = [
     defaultOpen: true,
     items: [
       { to: '/athlete-career', label: 'Athlete Profile & History', icon: <Award size={17} />, permission: 'ATHLETE_READ' },
+      { to: '/health', label: 'Health & Fitness', icon: <Award size={17} /> },
+      { to: '/training-attendance', label: 'Training & Attendance', icon: <Award size={17} /> },
       { to: '/standings', label: 'Standings & Rankings', icon: <Trophy size={17} /> },
       { to: '/search', label: 'Search', icon: <Search size={17} /> },
     ],

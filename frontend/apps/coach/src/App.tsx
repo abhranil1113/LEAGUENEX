@@ -57,6 +57,7 @@ const NAV_GROUPS: NavGroup[] = [
     defaultOpen: true,
     items: [
       { to: '/roster', label: 'Teams & Rosters', icon: <Users size={17} />, permission: 'CLUB_READ' },
+      { to: '/training-attendance', label: 'Training & Attendance', icon: <Users size={17} /> },
       { to: '/matches', label: 'Match Console & Lineups', icon: <Radio size={17} />, permission: 'MATCH_OPERATE' },
       { to: '/standings', label: 'Standings & Rankings', icon: <Trophy size={17} /> },
     ],
