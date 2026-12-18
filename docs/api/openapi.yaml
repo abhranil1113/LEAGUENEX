@@ -15452,6 +15452,349 @@ paths:
           application/json:
             schema:
               type: object
+  /api/v1/admin/fan-polls:
+    post:
+      tags:
+      - Fans Portal
+      summary: POST /api/v1/admin/fan-polls
+      responses:
+        '200':
+          description: Success
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/admin/fan-polls/{pollId}:
+    patch:
+      tags:
+      - Fans Portal
+      summary: PATCH /api/v1/admin/fan-polls/{pollId}
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: pollId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/admin/fan-polls/{pollId}/voters:
+    get:
+      tags:
+      - Fans Portal
+      summary: GET /api/v1/admin/fan-polls/{pollId}/voters
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: pollId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/fan-portal/auth/register:
+    post:
+      tags:
+      - Fans Portal
+      summary: POST /api/v1/fan-portal/auth/register
+      responses:
+        '200':
+          description: Success
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/fan-portal/auth/verify-email:
+    post:
+      tags:
+      - Fans Portal
+      summary: POST /api/v1/fan-portal/auth/verify-email
+      responses:
+        '200':
+          description: Success
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/fan-portal/dashboard:
+    get:
+      tags:
+      - Fans Portal
+      summary: GET /api/v1/fan-portal/dashboard
+      responses:
+        '200':
+          description: Success
+  /api/v1/fan-portal/follows:
+    post:
+      tags:
+      - Fans Portal
+      summary: POST /api/v1/fan-portal/follows
+      responses:
+        '200':
+          description: Success
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/fan-portal/follows/{targetType}/{targetId}:
+    delete:
+      tags:
+      - Fans Portal
+      summary: DELETE /api/v1/fan-portal/follows/{targetType}/{targetId}
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: targetType
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: targetId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/fan-portal/me:
+    get:
+      tags:
+      - Fans Portal
+      summary: GET /api/v1/fan-portal/me
+      responses:
+        '200':
+          description: Success
+    put:
+      tags:
+      - Fans Portal
+      summary: PUT /api/v1/fan-portal/me
+      responses:
+        '200':
+          description: Success
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+    delete:
+      tags:
+      - Fans Portal
+      summary: DELETE /api/v1/fan-portal/me
+      responses:
+        '200':
+          description: Success
+  /api/v1/fan-portal/me/change-password:
+    post:
+      tags:
+      - Fans Portal
+      summary: POST /api/v1/fan-portal/me/change-password
+      responses:
+        '200':
+          description: Success
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/fan-portal/polls/{pollId}/vote:
+    post:
+      tags:
+      - Fans Portal
+      summary: POST /api/v1/fan-portal/polls/{pollId}/vote
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: pollId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/fan-portal/public/announcements:
+    get:
+      tags:
+      - Fans Portal
+      summary: GET /api/v1/fan-portal/public/announcements
+      responses:
+        '200':
+          description: Success
+  /api/v1/fan-portal/public/athletes:
+    get:
+      tags:
+      - Fans Portal
+      summary: GET /api/v1/fan-portal/public/athletes
+      responses:
+        '200':
+          description: Success
+  /api/v1/fan-portal/public/clubs:
+    get:
+      tags:
+      - Fans Portal
+      summary: GET /api/v1/fan-portal/public/clubs
+      responses:
+        '200':
+          description: Success
+  /api/v1/fan-portal/public/competitions:
+    get:
+      tags:
+      - Fans Portal
+      summary: GET /api/v1/fan-portal/public/competitions
+      responses:
+        '200':
+          description: Success
+  /api/v1/fan-portal/public/matches:
+    get:
+      tags:
+      - Fans Portal
+      summary: GET /api/v1/fan-portal/public/matches
+      responses:
+        '200':
+          description: Success
+  /api/v1/fan-portal/public/matches/{matchId}:
+    get:
+      tags:
+      - Fans Portal
+      summary: GET /api/v1/fan-portal/public/matches/{matchId}
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: matchId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/fan-portal/public/polls:
+    get:
+      tags:
+      - Fans Portal
+      summary: GET /api/v1/fan-portal/public/polls
+      responses:
+        '200':
+          description: Success
+  /api/v1/fan-portal/public/polls/{pollId}:
+    get:
+      tags:
+      - Fans Portal
+      summary: GET /api/v1/fan-portal/public/polls/{pollId}
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: pollId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/fan-portal/public/polls/{pollId}/results:
+    get:
+      tags:
+      - Fans Portal
+      summary: GET /api/v1/fan-portal/public/polls/{pollId}/results
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: pollId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/fan-portal/public/teams:
+    get:
+      tags:
+      - Fans Portal
+      summary: GET /api/v1/fan-portal/public/teams
+      responses:
+        '200':
+          description: Success
+  /api/v1/api/v1/admin/fans:
+    get:
+      tags:
+      - Fans Portal
+      summary: GET /api/v1/api/v1/admin/fans
+      responses:
+        '200':
+          description: Success
+  /api/v1/api/v1/admin/fans/audit-logs:
+    get:
+      tags:
+      - Fans Portal
+      summary: GET /api/v1/api/v1/admin/fans/audit-logs
+      responses:
+        '200':
+          description: Success
+  /api/v1/api/v1/admin/fans/export:
+    get:
+      tags:
+      - Fans Portal
+      summary: GET /api/v1/api/v1/admin/fans/export
+      responses:
+        '200':
+          description: Success
+  /api/v1/api/v1/admin/fans/stats:
+    get:
+      tags:
+      - Fans Portal
+      summary: GET /api/v1/api/v1/admin/fans/stats
+      responses:
+        '200':
+          description: Success
+  /api/v1/api/v1/admin/fans/{fanUserId}:
+    get:
+      tags:
+      - Fans Portal
+      summary: GET /api/v1/api/v1/admin/fans/{fanUserId}
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: fanUserId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/api/v1/admin/fans/{fanUserId}/status:
+    patch:
+      tags:
+      - Fans Portal
+      summary: PATCH /api/v1/api/v1/admin/fans/{fanUserId}/status
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: fanUserId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
 components:
   securitySchemes:
     bearerAuth:

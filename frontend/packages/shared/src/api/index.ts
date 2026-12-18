@@ -15,6 +15,7 @@ import { createPlatformApi } from './modules/platform.api';
 import { createIntelligenceApi } from './modules/intelligence.api';
 import { createCommunicationLiveApi } from './modules/communicationLive.api';
 import { createPerformanceApi } from './modules/performance.api';
+import { createFanPortalApi } from './modules/fanPortal.api';
 
 export function createLeaguenexApi(http: AxiosInstance) {
   return {
@@ -34,6 +35,7 @@ export function createLeaguenexApi(http: AxiosInstance) {
     intelligence: createIntelligenceApi(http),
     commLive: createCommunicationLiveApi(http),
     performance: createPerformanceApi(http),
+    fanPortal: createFanPortalApi(http),
   };
 }
 
