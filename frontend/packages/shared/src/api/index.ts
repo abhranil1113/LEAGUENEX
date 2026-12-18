@@ -12,6 +12,7 @@ import { createDisciplineNotificationAnalyticsApi } from './modules/disciplineNo
 import { createOperationsApi } from './modules/operations.api';
 import { createExpansionApi } from './modules/expansion.api';
 import { createPlatformApi } from './modules/platform.api';
+import { createIntelligenceApi } from './modules/intelligence.api';
 
 export function createLeaguenexApi(http: AxiosInstance) {
   return {
@@ -28,6 +29,7 @@ export function createLeaguenexApi(http: AxiosInstance) {
     ops: createOperationsApi(http),
     expansions: createExpansionApi(http),
     platform: createPlatformApi(http),
+    intelligence: createIntelligenceApi(http),
   };
 }
 

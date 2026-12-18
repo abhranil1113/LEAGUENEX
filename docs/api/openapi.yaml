@@ -13818,6 +13818,1014 @@ paths:
           application/json:
             schema:
               type: object
+  /api/v1/athlete-market/agents:
+    post:
+      tags:
+      - Athlete Market Intelligence
+      summary: POST /api/v1/athlete-market/agents
+      responses:
+        '200':
+          description: Success
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/athlete-market/agents/{id}/athletes:
+    get:
+      tags:
+      - Athlete Market Intelligence
+      summary: GET /api/v1/athlete-market/agents/{id}/athletes
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/athlete-market/athletes/{id}/career-timeline:
+    get:
+      tags:
+      - Athlete Market Intelligence
+      summary: GET /api/v1/athlete-market/athletes/{id}/career-timeline
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/athlete-market/athletes/{id}/contract-expiry-alerts:
+    get:
+      tags:
+      - Athlete Market Intelligence
+      summary: GET /api/v1/athlete-market/athletes/{id}/contract-expiry-alerts
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/athlete-market/athletes/{id}/demand-analytics:
+    get:
+      tags:
+      - Athlete Market Intelligence
+      summary: GET /api/v1/athlete-market/athletes/{id}/demand-analytics
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/athlete-market/athletes/{id}/salary-comparison:
+    get:
+      tags:
+      - Athlete Market Intelligence
+      summary: GET /api/v1/athlete-market/athletes/{id}/salary-comparison
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/athlete-market/athletes/{id}/valuation:
+    get:
+      tags:
+      - Athlete Market Intelligence
+      summary: GET /api/v1/athlete-market/athletes/{id}/valuation
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/athlete-market/contract-proposals:
+    post:
+      tags:
+      - Athlete Market Intelligence
+      summary: POST /api/v1/athlete-market/contract-proposals
+      responses:
+        '200':
+          description: Success
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/athlete-market/contract-proposals/{id}:
+    get:
+      tags:
+      - Athlete Market Intelligence
+      summary: GET /api/v1/athlete-market/contract-proposals/{id}
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/athlete-market/transfer-eligibility/check:
+    post:
+      tags:
+      - Athlete Market Intelligence
+      summary: POST /api/v1/athlete-market/transfer-eligibility/check
+      responses:
+        '200':
+          description: Success
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/athlete-market/transfer-negotiations:
+    post:
+      tags:
+      - Athlete Market Intelligence
+      summary: POST /api/v1/athlete-market/transfer-negotiations
+      responses:
+        '200':
+          description: Success
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/athlete-market/transfer-negotiations/{id}:
+    get:
+      tags:
+      - Athlete Market Intelligence
+      summary: GET /api/v1/athlete-market/transfer-negotiations/{id}
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/athlete-market/transfer-negotiations/{id}/offers:
+    post:
+      tags:
+      - Athlete Market Intelligence
+      summary: POST /api/v1/athlete-market/transfer-negotiations/{id}/offers
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/competition-simulator/competitions/{id}/qualification:
+    get:
+      tags:
+      - What-If Competition Simulator
+      summary: GET /api/v1/competition-simulator/competitions/{id}/qualification
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/competition-simulator/scenarios:
+    post:
+      tags:
+      - What-If Competition Simulator
+      summary: POST /api/v1/competition-simulator/scenarios
+      responses:
+        '200':
+          description: Success
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+    get:
+      tags:
+      - What-If Competition Simulator
+      summary: GET /api/v1/competition-simulator/scenarios
+      responses:
+        '200':
+          description: Success
+  /api/v1/competition-simulator/scenarios/{id}:
+    get:
+      tags:
+      - What-If Competition Simulator
+      summary: GET /api/v1/competition-simulator/scenarios/{id}
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      tags:
+      - What-If Competition Simulator
+      summary: DELETE /api/v1/competition-simulator/scenarios/{id}
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/competition-simulator/scenarios/{id}/clone:
+    post:
+      tags:
+      - What-If Competition Simulator
+      summary: POST /api/v1/competition-simulator/scenarios/{id}/clone
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/competition-simulator/scenarios/{id}/comparison:
+    get:
+      tags:
+      - What-If Competition Simulator
+      summary: GET /api/v1/competition-simulator/scenarios/{id}/comparison
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/competition-simulator/scenarios/{id}/simulate:
+    post:
+      tags:
+      - What-If Competition Simulator
+      summary: POST /api/v1/competition-simulator/scenarios/{id}/simulate
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/match-integrity/appeals:
+    post:
+      tags:
+      - Match Integrity & VAR
+      summary: POST /api/v1/match-integrity/appeals
+      responses:
+        '200':
+          description: Success
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/match-integrity/appeals/{id}:
+    get:
+      tags:
+      - Match Integrity & VAR
+      summary: GET /api/v1/match-integrity/appeals/{id}
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/match-integrity/incidents:
+    post:
+      tags:
+      - Match Integrity & VAR
+      summary: POST /api/v1/match-integrity/incidents
+      responses:
+        '200':
+          description: Success
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+    get:
+      tags:
+      - Match Integrity & VAR
+      summary: GET /api/v1/match-integrity/incidents
+      responses:
+        '200':
+          description: Success
+  /api/v1/match-integrity/incidents/{id}:
+    get:
+      tags:
+      - Match Integrity & VAR
+      summary: GET /api/v1/match-integrity/incidents/{id}
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/match-integrity/reviews:
+    post:
+      tags:
+      - Match Integrity & VAR
+      summary: POST /api/v1/match-integrity/reviews
+      responses:
+        '200':
+          description: Success
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+    get:
+      tags:
+      - Match Integrity & VAR
+      summary: GET /api/v1/match-integrity/reviews
+      responses:
+        '200':
+          description: Success
+  /api/v1/match-integrity/reviews/{id}:
+    get:
+      tags:
+      - Match Integrity & VAR
+      summary: GET /api/v1/match-integrity/reviews/{id}
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/match-integrity/reviews/{id}/assignments:
+    post:
+      tags:
+      - Match Integrity & VAR
+      summary: POST /api/v1/match-integrity/reviews/{id}/assignments
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/match-integrity/reviews/{id}/decision:
+    post:
+      tags:
+      - Match Integrity & VAR
+      summary: POST /api/v1/match-integrity/reviews/{id}/decision
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/match-integrity/reviews/{id}/evidence:
+    post:
+      tags:
+      - Match Integrity & VAR
+      summary: POST /api/v1/match-integrity/reviews/{id}/evidence
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/match-integrity/reviews/{id}/history:
+    get:
+      tags:
+      - Match Integrity & VAR
+      summary: GET /api/v1/match-integrity/reviews/{id}/history
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/match-integrity/reviews/{id}/opinions:
+    post:
+      tags:
+      - Match Integrity & VAR
+      summary: POST /api/v1/match-integrity/reviews/{id}/opinions
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/match-integrity/reviews/{id}/reconcile-result:
+    post:
+      tags:
+      - Match Integrity & VAR
+      summary: POST /api/v1/match-integrity/reviews/{id}/reconcile-result
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/policy-engine/competitions/{id}/explain-standings:
+    get:
+      tags:
+      - Dynamic Policy Engine
+      summary: GET /api/v1/policy-engine/competitions/{id}/explain-standings
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/policy-engine/policies:
+    post:
+      tags:
+      - Dynamic Policy Engine
+      summary: POST /api/v1/policy-engine/policies
+      responses:
+        '200':
+          description: Success
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+    get:
+      tags:
+      - Dynamic Policy Engine
+      summary: GET /api/v1/policy-engine/policies
+      responses:
+        '200':
+          description: Success
+  /api/v1/policy-engine/policies/{id}:
+    get:
+      tags:
+      - Dynamic Policy Engine
+      summary: GET /api/v1/policy-engine/policies/{id}
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/policy-engine/policies/{id}/preview-impact:
+    post:
+      tags:
+      - Dynamic Policy Engine
+      summary: POST /api/v1/policy-engine/policies/{id}/preview-impact
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/policy-engine/policies/{id}/rollback:
+    post:
+      tags:
+      - Dynamic Policy Engine
+      summary: POST /api/v1/policy-engine/policies/{id}/rollback
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/policy-engine/policies/{id}/rules:
+    post:
+      tags:
+      - Dynamic Policy Engine
+      summary: POST /api/v1/policy-engine/policies/{id}/rules
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/policy-engine/policies/{id}/rules/{ruleId}:
+    put:
+      tags:
+      - Dynamic Policy Engine
+      summary: PUT /api/v1/policy-engine/policies/{id}/rules/{ruleId}
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: ruleId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/policy-engine/policies/{id}/validate:
+    post:
+      tags:
+      - Dynamic Policy Engine
+      summary: POST /api/v1/policy-engine/policies/{id}/validate
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/policy-engine/policies/{id}/versions:
+    post:
+      tags:
+      - Dynamic Policy Engine
+      summary: POST /api/v1/policy-engine/policies/{id}/versions
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+    get:
+      tags:
+      - Dynamic Policy Engine
+      summary: GET /api/v1/policy-engine/policies/{id}/versions
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/scheduling/optimization/alternatives/{jobId}:
+    get:
+      tags:
+      - Fixture Optimization
+      summary: GET /api/v1/scheduling/optimization/alternatives/{jobId}
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: jobId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/scheduling/optimization/conflicts:
+    get:
+      tags:
+      - Fixture Optimization
+      summary: GET /api/v1/scheduling/optimization/conflicts
+      responses:
+        '200':
+          description: Success
+  /api/v1/scheduling/optimization/jobs:
+    post:
+      tags:
+      - Fixture Optimization
+      summary: POST /api/v1/scheduling/optimization/jobs
+      responses:
+        '200':
+          description: Success
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+    get:
+      tags:
+      - Fixture Optimization
+      summary: GET /api/v1/scheduling/optimization/jobs
+      responses:
+        '200':
+          description: Success
+  /api/v1/scheduling/optimization/jobs/{jobId}:
+    get:
+      tags:
+      - Fixture Optimization
+      summary: GET /api/v1/scheduling/optimization/jobs/{jobId}
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: jobId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      tags:
+      - Fixture Optimization
+      summary: DELETE /api/v1/scheduling/optimization/jobs/{jobId}
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: jobId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/scheduling/optimization/jobs/{jobId}/approve:
+    post:
+      tags:
+      - Fixture Optimization
+      summary: POST /api/v1/scheduling/optimization/jobs/{jobId}/approve
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: jobId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/scheduling/optimization/jobs/{jobId}/reject:
+    post:
+      tags:
+      - Fixture Optimization
+      summary: POST /api/v1/scheduling/optimization/jobs/{jobId}/reject
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: jobId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/scheduling/optimization/jobs/{jobId}/results:
+    get:
+      tags:
+      - Fixture Optimization
+      summary: GET /api/v1/scheduling/optimization/jobs/{jobId}/results
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: jobId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/scheduling/optimization/jobs/{jobId}/score:
+    get:
+      tags:
+      - Fixture Optimization
+      summary: GET /api/v1/scheduling/optimization/jobs/{jobId}/score
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: jobId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/scheduling/optimization/simulate:
+    post:
+      tags:
+      - Fixture Optimization
+      summary: POST /api/v1/scheduling/optimization/simulate
+      responses:
+        '200':
+          description: Success
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/scouting/athletes/compare:
+    get:
+      tags:
+      - AI Scouting Intelligence
+      summary: GET /api/v1/scouting/athletes/compare
+      responses:
+        '200':
+          description: Success
+  /api/v1/scouting/athletes/{id}/explanation:
+    get:
+      tags:
+      - AI Scouting Intelligence
+      summary: GET /api/v1/scouting/athletes/{id}/explanation
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/scouting/criteria:
+    post:
+      tags:
+      - AI Scouting Intelligence
+      summary: POST /api/v1/scouting/criteria
+      responses:
+        '200':
+          description: Success
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/scouting/criteria/{id}:
+    get:
+      tags:
+      - AI Scouting Intelligence
+      summary: GET /api/v1/scouting/criteria/{id}
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      tags:
+      - AI Scouting Intelligence
+      summary: PUT /api/v1/scouting/criteria/{id}
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/scouting/recommendations:
+    get:
+      tags:
+      - AI Scouting Intelligence
+      summary: GET /api/v1/scouting/recommendations
+      responses:
+        '200':
+          description: Success
+  /api/v1/scouting/recommendations/generate:
+    post:
+      tags:
+      - AI Scouting Intelligence
+      summary: POST /api/v1/scouting/recommendations/generate
+      responses:
+        '200':
+          description: Success
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/scouting/recommendations/{id}:
+    get:
+      tags:
+      - AI Scouting Intelligence
+      summary: GET /api/v1/scouting/recommendations/{id}
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/scouting/shortlists:
+    post:
+      tags:
+      - AI Scouting Intelligence
+      summary: POST /api/v1/scouting/shortlists
+      responses:
+        '200':
+          description: Success
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/scouting/shortlists/{id}:
+    get:
+      tags:
+      - AI Scouting Intelligence
+      summary: GET /api/v1/scouting/shortlists/{id}
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/scouting/shortlists/{id}/athletes:
+    post:
+      tags:
+      - AI Scouting Intelligence
+      summary: POST /api/v1/scouting/shortlists/{id}/athletes
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
 components:
   securitySchemes:
     bearerAuth:

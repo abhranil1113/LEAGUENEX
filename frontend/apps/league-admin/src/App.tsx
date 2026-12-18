@@ -4,6 +4,7 @@ import { Bell, Calendar, LayoutDashboard, MapPin, Radio, Search, Trophy, User } 
 import {
   AuthProvider,
   ForgotPasswordPage,
+  IntelligenceSuitePage,
   LoginPage,
   MatchLiveConsolePage,
   NavGroup,
@@ -41,6 +42,7 @@ const NAV_GROUPS: NavGroup[] = [
       { to: '/search', label: 'Search', icon: <Search size={17} /> },
       { to: '/notifications', label: 'Notifications', icon: <Bell size={17} /> },
       { to: '/scheduler', label: 'Schedule & Reminders', icon: <Bell size={17} /> },
+      { to: '/intelligence', label: 'Intelligence Suite', icon: <Bell size={17} /> },
       { to: '/hub', label: 'Community & ML Hub', icon: <Bell size={17} /> },
     ],
   },
@@ -89,6 +91,7 @@ export function App() {
           <Route path="/search" element={<PortalFrame><SearchPage /></PortalFrame>} />
           <Route path="/notifications" element={<PortalFrame><NotificationsPage /></PortalFrame>} />
           <Route path="/scheduler" element={<PortalFrame><SchedulerAutomationPage /></PortalFrame>} />
+          <Route path="/intelligence" element={<PortalFrame><IntelligenceSuitePage /></PortalFrame>} />
           <Route path="/hub" element={<PortalFrame><PlatformHubPage /></PortalFrame>} />
           <Route path="/leagues" element={<PortalFrame><LeaguesAndSeasonsPage /></PortalFrame>} />
           <Route path="/competitions" element={<PortalFrame><CompetitionsPage /></PortalFrame>} />

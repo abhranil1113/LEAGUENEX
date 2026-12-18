@@ -4,6 +4,7 @@ import { Award, Bell, LayoutDashboard, Search, Trophy, User } from 'lucide-react
 import {
   AuthProvider,
   ForgotPasswordPage,
+  IntelligenceSuitePage,
   LoginPage,
   NavGroup,
   NotificationsPage,
@@ -37,6 +38,7 @@ const NAV_GROUPS: NavGroup[] = [
       { to: '/profile', label: 'Account & Sessions', icon: <User size={17} /> },
       { to: '/notifications', label: 'Notifications', icon: <Bell size={17} /> },
       { to: '/scheduler', label: 'My Schedule', icon: <Bell size={17} /> },
+      { to: '/intelligence', label: 'Intelligence Suite', icon: <Bell size={17} /> },
       { to: '/hub', label: 'Community & ML Hub', icon: <Bell size={17} /> },
     ],
   },
@@ -75,6 +77,7 @@ export function App() {
           <Route path="/profile" element={<PortalFrame><ProfilePage /></PortalFrame>} />
           <Route path="/notifications" element={<PortalFrame><NotificationsPage /></PortalFrame>} />
           <Route path="/scheduler" element={<PortalFrame><SchedulerAutomationPage /></PortalFrame>} />
+          <Route path="/intelligence" element={<PortalFrame><IntelligenceSuitePage /></PortalFrame>} />
           <Route path="/hub" element={<PortalFrame><PlatformHubPage /></PortalFrame>} />
           <Route path="/athlete-career" element={<PortalFrame><AthleteSelfServicePage /></PortalFrame>} />
           <Route path="/standings" element={<PortalFrame><StandingsRankingsPage /></PortalFrame>} />

@@ -13,3 +13,4 @@ export * from './pages/SearchPage';
 export * from './pages/SharedDomainPanels';
 export * from './pages/PlatformHubPage';
 export * from './pages/SchedulerAutomationPage';
+export * from './pages/IntelligenceSuitePage';
