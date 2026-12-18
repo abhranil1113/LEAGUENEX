@@ -72,6 +72,48 @@ export function createDisciplineNotificationAnalyticsApi(http: AxiosInstance) {
     listPendingDeliveries: (params?: { page?: number; size?: number }) =>
       unwrap(http.get<ApiResponse<PageResponse<GenericRecord>>>('/api/v1/admin/notifications/delivery/pending', { params })),
 
+    // SchedulerController (16)
+    getSchedulerSummary: (organizationId?: string) =>
+      unwrap(http.get<ApiResponse<GenericRecord>>('/api/v1/admin/scheduler/summary', { params: organizationId ? { organizationId } : undefined })),
+    listScheduledJobs: (params?: { jobType?: string; status?: string; organizationId?: string; page?: number; size?: number }) =>
+      unwrap(http.get<ApiResponse<GenericRecord>>('/api/v1/admin/scheduler/jobs', { params })),
+    getScheduledJob: (jobId: string) =>
+      unwrap(http.get<ApiResponse<GenericRecord>>(`/api/v1/admin/scheduler/jobs/${jobId}`)),
+    retryScheduledJob: (jobId: string) =>
+      unwrap(http.post<ApiResponse<GenericRecord>>(`/api/v1/admin/scheduler/jobs/${jobId}/retry`, {})),
+    cancelScheduledJob: (jobId: string) =>
+      unwrap(http.post<ApiResponse<GenericRecord>>(`/api/v1/admin/scheduler/jobs/${jobId}/cancel`, {})),
+    getSchedulerChannels: () =>
+      unwrap(http.get<ApiResponse<GenericRecord>>('/api/v1/admin/scheduler/channels')),
+    listReminderRules: (params?: { eventType?: string; organizationId?: string }) =>
+      unwrap(http.get<ApiResponse<GenericRecord[]>>('/api/v1/admin/scheduler/rules', { params })),
+    createReminderRule: (body: { organizationId?: string; eventType: string; offsetMinutes: number; reminderLabel?: string; enabled?: boolean }) =>
+      unwrap(http.post<ApiResponse<GenericRecord>>('/api/v1/admin/scheduler/rules', body)),
+    updateReminderRule: (ruleId: string, body: { offsetMinutes?: number; reminderLabel?: string; enabled?: boolean }) =>
+      unwrap(http.put<ApiResponse<GenericRecord>>(`/api/v1/admin/scheduler/rules/${ruleId}`, body)),
+    deleteReminderRule: (ruleId: string) =>
+      unwrap(http.delete<ApiResponse<void>>(`/api/v1/admin/scheduler/rules/${ruleId}`)),
+    listNotificationTemplates: () =>
+      unwrap(http.get<ApiResponse<GenericRecord[]>>('/api/v1/admin/scheduler/templates')),
+    updateNotificationTemplate: (templateId: string, body: { titleTemplate?: string; bodyTemplate?: string; deepLinkTemplate?: string; active?: boolean }) =>
+      unwrap(http.put<ApiResponse<GenericRecord>>(`/api/v1/admin/scheduler/templates/${templateId}`, body)),
+    getMyUpcomingSchedule: () =>
+      unwrap(http.get<ApiResponse<GenericRecord[]>>('/api/v1/scheduler/my-schedule')),
+    getMyUpcomingReminders: () =>
+      unwrap(http.get<ApiResponse<GenericRecord[]>>('/api/v1/scheduler/my-reminders')),
+    getNotificationPreferences: () =>
+      unwrap(http.get<ApiResponse<GenericRecord>>('/api/v1/notifications/preferences')),
+    updateNotificationPreferences: (body: {
+      timezone?: string;
+      locale?: string;
+      notificationEmail?: boolean;
+      notificationInApp?: boolean;
+      notificationPush?: boolean;
+      notificationSms?: boolean;
+      quietHoursStart?: string;
+      quietHoursEnd?: string;
+    }) => unwrap(http.put<ApiResponse<GenericRecord>>('/api/v1/notifications/preferences', body)),
+
     // AnalyticsController (12)
     getAnalyticsDashboard: (params?: { organizationId?: string; from?: string; to?: string }) =>
       unwrap(http.get<ApiResponse<GenericRecord>>('/api/v1/analytics/dashboard', { params })),

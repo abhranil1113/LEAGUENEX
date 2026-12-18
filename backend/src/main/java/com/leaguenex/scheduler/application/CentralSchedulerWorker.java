@@ -1,0 +1,335 @@
+package com.leaguenex.scheduler.application;
+
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.leaguenex.common.websocket.WebSocketEvents.UserNotificationEvent;
+import com.leaguenex.notification.domain.Notification;
+import com.leaguenex.notification.infrastructure.NotificationRepository;
+import com.leaguenex.scheduler.application.NotificationTemplateRenderer.RenderedNotification;
+import java.sql.Time;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+@Component
+@ConditionalOnProperty(name = "leaguenex.scheduler.worker.enabled", havingValue = "true", matchIfMissing = true)
+public class CentralSchedulerWorker {
+
+    private static final Logger log = LoggerFactory.getLogger(CentralSchedulerWorker.class);
+    private static final TypeReference<Map<String, Object>> MAP_TYPE = new TypeReference<>() {};
+
+    private final JdbcTemplate jdbcTemplate;
+    private final TransactionTemplate transactionTemplate;
+    private final NotificationRepository notificationRepository;
+    private final NotificationTemplateRenderer templateRenderer;
+    private final ApplicationEventPublisher eventPublisher;
+    private final ObjectMapper objectMapper;
+    private final boolean mailEnabled;
+    private final boolean pushEnabled;
+    private final boolean smsEnabled;
+
+    public CentralSchedulerWorker(
+            JdbcTemplate jdbcTemplate,
+            PlatformTransactionManager transactionManager,
+            NotificationRepository notificationRepository,
+            NotificationTemplateRenderer templateRenderer,
+            ApplicationEventPublisher eventPublisher,
+            ObjectMapper objectMapper,
+            @Value("${leaguenex.mail.enabled:false}") boolean mailEnabled,
+            @Value("${leaguenex.push.enabled:false}") boolean pushEnabled,
+            @Value("${leaguenex.sms.enabled:false}") boolean smsEnabled) {
+        this.jdbcTemplate = jdbcTemplate;
+        this.transactionTemplate = new TransactionTemplate(transactionManager);
+        this.notificationRepository = notificationRepository;
+        this.templateRenderer = templateRenderer;
+        this.eventPublisher = eventPublisher;
+        this.objectMapper = objectMapper;
+        this.mailEnabled = mailEnabled;
+        this.pushEnabled = pushEnabled;
+        this.smsEnabled = smsEnabled;
+    }
+
+    @Scheduled(fixedDelayString = "${leaguenex.scheduler.poll-interval-ms:5000}")
+    public int pollAndExecuteDueJobs() {
+        List<Map<String, Object>> claimed = transactionTemplate.execute(status -> {
+            List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                    """
+                    SELECT *
+                    FROM scheduled_jobs
+                    WHERE (
+                        (status = 'PENDING' AND scheduled_at <= now() AND (next_retry_at IS NULL OR next_retry_at <= now()))
+                        OR (status = 'PROCESSING' AND lease_until < now())
+                    )
+                    ORDER BY scheduled_at ASC
+                    LIMIT 50
+                    FOR UPDATE SKIP LOCKED
+                    """);
+            for (Map<String, Object> row : rows) {
+                jdbcTemplate.update(
+                        """
+                        UPDATE scheduled_jobs
+                        SET status = 'PROCESSING',
+                            claimed_at = now(),
+                            lease_until = now() + interval '60 seconds',
+                            updated_at = now()
+                        WHERE id = ?
+                        """,
+                        row.get("id"));
+            }
+            return rows;
+        });
+
+        if (claimed == null || claimed.isEmpty()) {
+            return 0;
+        }
+
+        int processed = 0;
+        for (Map<String, Object> job : claimed) {
+            processClaimedJob(job);
+            processed++;
+        }
+        return processed;
+    }
+
+    private void processClaimedJob(Map<String, Object> job) {
+        UUID jobId = (UUID) job.get("id");
+        String correlationId = UUID.randomUUID().toString();
+        String jobType = String.valueOf(job.get("job_type"));
+        String aggregateType = String.valueOf(job.get("aggregate_type"));
+        UUID aggregateId = (UUID) job.get("aggregate_id");
+        UUID recipientId = (UUID) job.get("recipient_user_id");
+        int attempt = ((Number) job.get("attempt_count")).intValue() + 1;
+        int maxAttempts = ((Number) job.get("max_attempts")).intValue();
+
+        try {
+            if (!isAggregateEligible(aggregateType, aggregateId)) {
+                transactionTemplate.executeWithoutResult(status -> {
+                    jdbcTemplate.update(
+                            "UPDATE scheduled_jobs SET status = 'CANCELLED', last_error = 'Aggregate cancelled or completed', claimed_at = NULL, lease_until = NULL, updated_at = now() WHERE id = ?",
+                            jobId);
+                    recordExecution(jobId, attempt, "CANCELLED", "Aggregate no longer eligible", correlationId);
+                });
+                return;
+            }
+
+            if (recipientId == null) {
+                markCompleted(jobId, attempt, correlationId);
+                return;
+            }
+
+            Map<String, Object> pref = loadRecipientPreferences(recipientId);
+            String timezone = String.valueOf(pref.getOrDefault("timezone", "UTC"));
+            if (templateRenderer.isWithinQuietHours(
+                    Instant.now(), timezone, (Time) pref.get("quiet_hours_start"), (Time) pref.get("quiet_hours_end"))) {
+                Instant deferTo = Instant.now().plusSeconds(900);
+                transactionTemplate.executeWithoutResult(status -> {
+                    jdbcTemplate.update(
+                            "UPDATE scheduled_jobs SET status = 'PENDING', next_retry_at = ?, claimed_at = NULL, lease_until = NULL, updated_at = now() WHERE id = ?",
+                            Timestamp.from(deferTo), jobId);
+                    recordExecution(jobId, attempt, "RETRY_SCHEDULED", "Deferred due to user quiet hours", correlationId);
+                });
+                return;
+            }
+
+            Instant eventStartAt = ((Timestamp) job.get("event_start_at")).toInstant();
+            String reminderLabel = String.valueOf(job.get("reminder_label"));
+            Map<String, Object> payload = parsePayload(job.get("payload"));
+            String recipientName = String.valueOf(pref.getOrDefault("full_name", "Member"));
+
+            RenderedNotification rendered = renderForJobType(
+                    jobType, eventStartAt, timezone, reminderLabel, recipientName, payload);
+
+            boolean inAppEnabled = !Boolean.FALSE.equals(pref.get("notification_in_app"));
+            boolean emailPref = !Boolean.FALSE.equals(pref.get("notification_email"));
+            boolean pushPref = Boolean.TRUE.equals(pref.get("notification_push"));
+            boolean smsPref = Boolean.TRUE.equals(pref.get("notification_sms"));
+
+            transactionTemplate.executeWithoutResult(status -> {
+                if (inAppEnabled || emailPref || pushPref || smsPref) {
+                    Notification notification = Notification.builder()
+                            .userId(recipientId)
+                            .notificationType(jobType)
+                            .title(rendered.title())
+                            .message(rendered.message())
+                            .payload(mergeDeepLink(payload, rendered.deepLink()))
+                            .build();
+                    Notification saved = notificationRepository.save(notification);
+
+                    if (inAppEnabled) {
+                        eventPublisher.publishEvent(new UserNotificationEvent(
+                                recipientId, saved.getId(), saved.getNotificationType(),
+                                saved.getTitle(), saved.getMessage()));
+                    }
+                    if (emailPref && mailEnabled) {
+                        enqueueDelivery(saved.getId(), "EMAIL", correlationId, jobId);
+                    }
+                    if (pushPref && pushEnabled) {
+                        enqueueDelivery(saved.getId(), "PUSH", correlationId, jobId);
+                    }
+                    if (smsPref && smsEnabled) {
+                        enqueueDelivery(saved.getId(), "SMS", correlationId, jobId);
+                    }
+                }
+                markCompleted(jobId, attempt, correlationId);
+            });
+        } catch (Exception ex) {
+            log.warn("Scheduled job execution failed jobId={} attempt={} correlationId={}: {}",
+                    jobId, attempt, correlationId, ex.getMessage());
+            handleFailure(jobId, attempt, maxAttempts, ex.getMessage(), correlationId);
+        }
+    }
+
+    private void enqueueDelivery(UUID notificationId, String channel, String correlationId, UUID jobId) {
+        String idemKey = jobId + ":" + channel;
+        jdbcTemplate.update(
+                """
+                INSERT INTO notification_delivery (notification_id, channel, status, attempt_number, attempt_count, correlation_id, idempotency_key)
+                VALUES (?, ?, 'PENDING', 1, 0, ?, ?)
+                """,
+                notificationId, channel, correlationId, idemKey);
+    }
+
+    private void markCompleted(UUID jobId, int attempt, String correlationId) {
+        jdbcTemplate.update(
+                """
+                UPDATE scheduled_jobs
+                SET status = 'COMPLETED',
+                    attempt_count = ?,
+                    claimed_at = NULL,
+                    lease_until = NULL,
+                    completed_at = now(),
+                    updated_at = now()
+                WHERE id = ?
+                """,
+                attempt, jobId);
+        recordExecution(jobId, attempt, "COMPLETED", null, correlationId);
+    }
+
+    private void handleFailure(UUID jobId, int attempt, int maxAttempts, String error, String correlationId) {
+        boolean exhausted = attempt >= maxAttempts;
+        long backoffSeconds = Math.min(3600L, (15L * (1L << Math.min(attempt, 8)))
+                + ThreadLocalRandom.current().nextLong(1, 15));
+        Instant nextRetry = Instant.now().plusSeconds(backoffSeconds);
+
+        transactionTemplate.executeWithoutResult(status -> {
+            jdbcTemplate.update(
+                    """
+                    UPDATE scheduled_jobs
+                    SET status = ?,
+                        attempt_count = ?,
+                        next_retry_at = ?,
+                        claimed_at = NULL,
+                        lease_until = NULL,
+                        last_error = ?,
+                        updated_at = now()
+                    WHERE id = ?
+                    """,
+                    exhausted ? "FAILED" : "PENDING",
+                    attempt,
+                    exhausted ? null : Timestamp.from(nextRetry),
+                    error,
+                    jobId);
+            recordExecution(jobId, attempt, exhausted ? "FAILED" : "RETRY_SCHEDULED", error, correlationId);
+        });
+    }
+
+    private void recordExecution(UUID jobId, int attempt, String status, String error, String correlationId) {
+        jdbcTemplate.update(
+                "INSERT INTO scheduled_job_executions (job_id, attempt_number, status, error_message, correlation_id) VALUES (?, ?, ?, ?, ?)",
+                jobId, attempt, status, error, correlationId);
+    }
+
+    private RenderedNotification renderForJobType(
+            String jobType, Instant eventStartAt, String timezone, String reminderLabel,
+            String recipientName, Map<String, Object> payload) {
+        List<Map<String, Object>> templates = jdbcTemplate.queryForList(
+                "SELECT title_template, body_template, deep_link_template FROM notification_templates WHERE event_type = ? AND active = true",
+                jobType);
+        if (templates.isEmpty()) {
+            return templateRenderer.render(
+                    "Upcoming Event Reminder",
+                    "{eventTitle} is scheduled for {eventDate} at {eventTime} (in {reminderOffset}).",
+                    "/notifications",
+                    eventStartAt, timezone, reminderLabel, recipientName, payload);
+        }
+        Map<String, Object> t = templates.get(0);
+        return templateRenderer.render(
+                String.valueOf(t.get("title_template")),
+                String.valueOf(t.get("body_template")),
+                String.valueOf(t.get("deep_link_template")),
+                eventStartAt, timezone, reminderLabel, recipientName, payload);
+    }
+
+    private Map<String, Object> loadRecipientPreferences(UUID userId) {
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                """
+                SELECT u.first_name || ' ' || u.last_name AS full_name,
+                       COALESCE(up.timezone, 'UTC') AS timezone,
+                       COALESCE(up.notification_in_app, true) AS notification_in_app,
+                       COALESCE(up.notification_email, true) AS notification_email,
+                       COALESCE(up.notification_push, false) AS notification_push,
+                       COALESCE(up.notification_sms, false) AS notification_sms,
+                       up.quiet_hours_start,
+                       up.quiet_hours_end
+                FROM users u
+                LEFT JOIN user_preferences up ON up.user_id = u.id
+                WHERE u.id = ?
+                """,
+                userId);
+        return rows.isEmpty() ? Map.of("timezone", "UTC") : rows.get(0);
+    }
+
+    public boolean isAggregateEligible(String aggregateType, UUID aggregateId) {
+        if (aggregateType == null || aggregateId == null) return true;
+        return switch (aggregateType.toUpperCase()) {
+            case "FIXTURE" -> checkStatusNotIn("fixtures", aggregateId, List.of("CANCELLED", "COMPLETED", "POSTPONED"));
+            case "MATCH" -> checkStatusNotIn("matches", aggregateId, List.of("CANCELLED", "COMPLETED", "ABANDONED"));
+            case "TRAINING_SESSION" -> checkStatusNotIn("training_sessions", aggregateId, List.of("CANCELLED", "COMPLETED"));
+            case "TRAVEL_PLAN" -> checkStatusNotIn("travel_plans", aggregateId, List.of("CANCELLED", "COMPLETED"));
+            case "LIVE_STREAM" -> checkStatusNotIn("live_streams", aggregateId, List.of("ENDED"));
+            case "NEWS_ARTICLE" -> checkStatusNotIn("news_articles", aggregateId, List.of("ARCHIVED"));
+            case "PLAYER_CONTRACT" -> checkStatusNotIn("player_contracts", aggregateId, List.of("TERMINATED", "EXPIRED", "CANCELLED"));
+            default -> true;
+        };
+    }
+
+    private boolean checkStatusNotIn(String table, UUID id, List<String> excludedStatuses) {
+        List<String> rows = jdbcTemplate.queryForList(
+                "SELECT status FROM " + table + " WHERE id = ?", String.class, id);
+        if (rows.isEmpty()) return false;
+        String status = rows.get(0);
+        return status == null || !excludedStatuses.contains(status.toUpperCase());
+    }
+
+    private Map<String, Object> parsePayload(Object raw) {
+        if (raw == null) return Map.of();
+        try {
+            return objectMapper.readValue(String.valueOf(raw), MAP_TYPE);
+        } catch (Exception ex) {
+            return Map.of();
+        }
+    }
+
+    private String mergeDeepLink(Map<String, Object> payload, String deepLink) {
+        try {
+            Map<String, Object> merged = new java.util.LinkedHashMap<>(payload);
+            merged.put("deepLink", deepLink);
+            return objectMapper.writeValueAsString(merged);
+        } catch (Exception ex) {
+            return "{}";
+        }
+    }
+}

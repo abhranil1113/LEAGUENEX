@@ -27,6 +27,7 @@ import {
   ProfilePage,
   ProtectedRoute,
   RegisterPage,
+  SchedulerAutomationPage,
   SearchPage,
   StandingsRankingsPage,
 } from '@leaguenex/shared';
@@ -52,6 +53,7 @@ const NAV_GROUPS: NavGroup[] = [
       { to: '/profile', label: 'My Profile', icon: <User size={17} /> },
       { to: '/search', label: 'Global Search', icon: <Search size={17} /> },
       { to: '/notifications', label: 'Notifications', icon: <Bell size={17} /> },
+      { to: '/scheduler', label: 'Scheduler & Reminders', icon: <Activity size={17} /> },
       { to: '/hub', label: 'Community & ML Hub', icon: <Bell size={17} /> },
     ],
   },
@@ -107,6 +109,7 @@ export function App() {
           <Route path="/profile" element={<PortalFrame><ProfilePage /></PortalFrame>} />
           <Route path="/search" element={<PortalFrame><SearchPage /></PortalFrame>} />
           <Route path="/notifications" element={<PortalFrame><NotificationsPage /></PortalFrame>} />
+          <Route path="/scheduler" element={<PortalFrame><SchedulerAutomationPage /></PortalFrame>} />
           <Route path="/hub" element={<PortalFrame><PlatformHubPage /></PortalFrame>} />
           <Route path="/users" element={<PortalFrame><UsersAndRolesPage /></PortalFrame>} />
           <Route path="/orgs-sports" element={<PortalFrame><OrganizationsAndSportsPage /></PortalFrame>} />

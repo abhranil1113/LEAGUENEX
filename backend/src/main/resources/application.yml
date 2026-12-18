@@ -130,6 +130,17 @@ leaguenex:
   mail:
     enabled: ${MAIL_ENABLED:false}
     from: ${MAIL_FROM:noreply@leaguenex.local}
+  push:
+    enabled: ${PUSH_ENABLED:false}
+  sms:
+    enabled: ${SMS_ENABLED:false}
+  scheduler:
+    worker:
+      enabled: ${SCHEDULER_WORKER_ENABLED:true}
+      poll-interval-ms: ${SCHEDULER_POLL_INTERVAL_MS:5000}
+    sync:
+      enabled: ${SCHEDULER_SYNC_ENABLED:true}
+      sync-interval-ms: ${SCHEDULER_SYNC_INTERVAL_MS:300000}
   storage:
     type: ${FILE_STORAGE_TYPE:local}
     path: ${FILE_STORAGE_PATH:./uploads}
