@@ -4,6 +4,7 @@ import {
   ApiClientError,
   BarTrendChart,
   DonutDistributionChart,
+  EnterprisePageHeader,
   GenericRecord,
   StatCard,
   useAuth,

@@ -23,3 +23,4 @@ export * from './storage/uploadManager';
 export * from './components/FileUpload';
 export * from './pages/SupportAndHealthPages';
 export * from './pages/Ops11Pages';
+export * from './ui/EnterpriseAnalytics';

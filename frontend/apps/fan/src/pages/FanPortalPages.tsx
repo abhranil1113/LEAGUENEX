@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useAuth } from '@leaguenex/shared';
+import { EnterpriseKpiCard, EnterprisePageHeader, EnterprisePanel, useAuth } from '@leaguenex/shared';
 import { CheckCircle2, Heart, Radio, ShieldCheck, Trophy, UserCheck, Vote } from 'lucide-react';
 
 export function FanRegisterPage() {
@@ -100,53 +100,44 @@ export function FanDashboardPage() {
 
   return (
     <div style={{ display: 'grid', gap: 20 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div>
-          <h2 style={{ margin: 0 }}>Fan Hub</h2>
-          <p style={{ margin: '4px 0 0', color: '#6b7280' }}>Live scores, community polls, and your followed clubs, teams & athletes.</p>
-        </div>
-        {user && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 12px', background: '#f5f3ff', color: '#6d28d9', borderRadius: 999, fontSize: 13, fontWeight: 600 }}>
-            <UserCheck size={16} /> {(data?.profile as any)?.displayName || user.email}
-          </div>
-        )}
-      </div>
+      <EnterprisePageHeader
+        eyebrow="FAN PORTAL"
+        title="Fan Operations Overview"
+        subtitle="Live scores, community polls, and your followed clubs, teams & athletes."
+        rightSlot={
+          user && (
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '6px 12px', background: '#eff6ff', color: '#2563eb', borderRadius: 999, fontSize: 13, fontWeight: 600 }}>
+              <UserCheck size={16} /> {(data?.profile as any)?.displayName || user.email}
+            </div>
+          )
+        }
+      />
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
-        <div style={{ padding: 16, background: '#fff', borderRadius: 10, border: '1px solid #e5e7eb' }}>
-          <div style={{ fontSize: 12, color: '#6b7280' }}>Followed Entities</div>
-          <div style={{ fontSize: 28, fontWeight: 700, marginTop: 4 }}>{follows.length}</div>
-        </div>
-        <div style={{ padding: 16, background: '#fff', borderRadius: 10, border: '1px solid #e5e7eb' }}>
-          <div style={{ fontSize: 12, color: '#6b7280' }}>Open Polls</div>
-          <div style={{ fontSize: 28, fontWeight: 700, marginTop: 4 }}>{publicPolls.length}</div>
-        </div>
-        <div style={{ padding: 16, background: '#fff', borderRadius: 10, border: '1px solid #e5e7eb' }}>
-          <div style={{ fontSize: 12, color: '#6b7280' }}>Recent / Live Matches</div>
-          <div style={{ fontSize: 28, fontWeight: 700, marginTop: 4 }}>{publicMatches.length}</div>
-        </div>
+        <EnterpriseKpiCard label="Followed Entities" value={follows.length} hint="Clubs, teams & athletes" icon={<Heart size={18} />} tone="blue" />
+        <EnterpriseKpiCard label="Open Polls" value={publicPolls.length} hint="Active community votes" icon={<Vote size={18} />} tone="indigo" />
+        <EnterpriseKpiCard label="Match Centre" value={publicMatches.length} hint="Recent & live fixtures" icon={<Radio size={18} />} tone="emerald" />
+        <EnterpriseKpiCard label="Announcements" value={announcements.length} hint="Official league updates" icon={<Trophy size={18} />} tone="amber" />
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16 }}>
-        <div style={{ padding: 16, background: '#fff', borderRadius: 10, border: '1px solid #e5e7eb' }}>
-          <h3 style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: 8 }}><Radio size={18} /> Match Centre Highlights</h3>
-          {publicMatches.length === 0 ? <p style={{ color: '#6b7280' }}>No matches available.</p> : publicMatches.map((m) => (
-            <div key={m.id} style={{ padding: '8px 0', borderBottom: '1px solid #f3f4f6', display: 'flex', justifyContent: 'space-between' }}>
-              <span>{m.homeTeamName || 'Home'} vs {m.awayTeamName || 'Away'}</span>
-              <strong>{m.homeScore ?? '-'} : {m.awayScore ?? '-'} ({m.status})</strong>
+        <EnterprisePanel title="Match Centre Highlights">
+          {publicMatches.length === 0 ? <p style={{ color: '#64748b' }}>No matches available.</p> : publicMatches.map((m) => (
+            <div key={m.id} style={{ padding: '10px 0', borderBottom: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
+              <span style={{ color: '#0f172a', fontWeight: 500 }}>{m.homeTeamName || 'Home'} vs {m.awayTeamName || 'Away'}</span>
+              <strong style={{ color: '#2563eb' }}>{m.homeScore ?? '-'} : {m.awayScore ?? '-'} ({m.status})</strong>
             </div>
           ))}
-        </div>
+        </EnterprisePanel>
 
-        <div style={{ padding: 16, background: '#fff', borderRadius: 10, border: '1px solid #e5e7eb' }}>
-          <h3 style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: 8 }}><Trophy size={18} /> League Announcements</h3>
-          {announcements.length === 0 ? <p style={{ color: '#6b7280' }}>No announcements.</p> : announcements.map((a) => (
-            <div key={a.id} style={{ padding: '8px 0', borderBottom: '1px solid #f3f4f6' }}>
-              <div style={{ fontWeight: 600 }}>{a.title}</div>
-              <div style={{ fontSize: 13, color: '#4b5563' }}>{a.body}</div>
+        <EnterprisePanel title="League Announcements">
+          {announcements.length === 0 ? <p style={{ color: '#64748b' }}>No announcements.</p> : announcements.map((a) => (
+            <div key={a.id} style={{ padding: '10px 0', borderBottom: '1px solid #f1f5f9' }}>
+              <div style={{ fontWeight: 600, color: '#0f172a', fontSize: 13 }}>{a.title}</div>
+              <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>{a.body}</div>
             </div>
           ))}
-        </div>
+        </EnterprisePanel>
       </div>
     </div>
   );

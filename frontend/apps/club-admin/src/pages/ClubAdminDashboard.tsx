@@ -1,78 +1,121 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ArrowLeftRight, FileText, Shield, UserCheck, Users } from 'lucide-react';
+import { Award, FileText, Shield, Users } from 'lucide-react';
 import {
-  ApiClientError,
   BarTrendChart,
   DonutDistributionChart,
-  StatCard,
+  EnterpriseKpiCard,
+  EnterprisePageHeader,
+  EnterprisePanel,
+  GenericRecord,
   useAuth,
 } from '@leaguenex/shared';
 
 export function ClubAdminDashboard() {
-  const { api } = useAuth();
-  const [clubs, setClubs] = useState(0);
-  const [athletes, setAthletes] = useState(0);
-  const [regs, setRegs] = useState(0);
-  const [contracts, setContracts] = useState(0);
-  const [transfers, setTransfers] = useState(0);
+  const { user, api } = useAuth();
+  const [clubs, setClubs] = useState<GenericRecord[]>([]);
+  const [teams, setTeams] = useState<GenericRecord[]>([]);
+  const [athletes, setAthletes] = useState<GenericRecord[]>([]);
+  const [contracts, setContracts] = useState<GenericRecord[]>([]);
+  const [registrations, setRegistrations] = useState<GenericRecord[]>([]);
+  const [fixtures, setFixtures] = useState<GenericRecord[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
+    setLoading(true);
     setError(null);
     try {
-      const [c, a, r, ct, tr] = await Promise.all([
-        api.clubTeam.listClubs({ page: 0, size: 1 }),
-        api.athlete.listAthletes({ page: 0, size: 1 }),
-        api.regContractTransfer.listRegistrations({ page: 0, size: 1 }),
-        api.regContractTransfer.listContracts({ page: 0, size: 1 }),
-        api.regContractTransfer.listTransfers({ page: 0, size: 1 }),
+      const [c, a, ct, r, f] = await Promise.all([
+        api.clubTeam.listClubs({ page: 0, size: 10 }),
+        api.athlete.listAthletes({ page: 0, size: 20 }),
+        api.regContractTransfer.listContracts({ page: 0, size: 20 }),
+        api.regContractTransfer.listRegistrations({ page: 0, size: 20 }),
+        api.compVenueFixture.listFixtures({ page: 0, size: 10 }),
       ]);
-      setClubs(c.totalElements ?? 0);
-      setAthletes(a.totalElements ?? 0);
-      setRegs(r.totalElements ?? 0);
-      setContracts(ct.totalElements ?? 0);
-      setTransfers(tr.totalElements ?? 0);
-    } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : 'Unable to load club metrics');
+      const clubList = c.content || [];
+      setClubs(clubList);
+      if (clubList[0]?.id) {
+        const t = await api.clubTeam.listClubTeams(String(clubList[0].id), { page: 0, size: 20 });
+        setTeams(t.content || []);
+      } else {
+        setTeams([]);
+      }
+      setAthletes(a.content || []);
+      setContracts(ct.content || []);
+      setRegistrations(r.content || []);
+      setFixtures(f.content || []);
+    } catch (e: any) {
+      setError(e?.message || 'Failed to load club dashboard');
+    } finally {
+      setLoading(false);
     }
   }, [api]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  useEffect(() => { load(); }, [load]);
+
+  const pendingRegs = registrations.filter((r) => String(r.status || '').toUpperCase() === 'PENDING');
+  const activeContracts = contracts.filter((c) => String(c.status || '').toUpperCase() === 'ACTIVE');
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      {error && <div className="lx-alert lx-alert-error">{error}</div>}
+    <div style={{ display: 'grid', gap: 20 }}>
+      <EnterprisePageHeader
+        eyebrow="CLUB ADMIN"
+        title="Club Operations Overview"
+        subtitle={`Welcome back${user?.email ? `, ${user.email}` : ''} • ${clubs[0]?.name || 'Managed Club'}`}
+      />
 
-      <div className="lx-kpi-grid">
-        <StatCard label="Managed Clubs" value={clubs} icon={<Shield size={18} />} tone="emerald" />
-        <StatCard label="Club Athletes" value={athletes} icon={<Users size={18} />} tone="blue" />
-        <StatCard label="Registrations" value={regs} icon={<UserCheck size={18} />} tone="amber" />
-        <StatCard label="Player Contracts" value={contracts} icon={<FileText size={18} />} tone="cyan" />
-        <StatCard label="Player Transfers" value={transfers} icon={<ArrowLeftRight size={18} />} tone="orange" />
+      {error && <div style={{ padding: 12, background: '#fef2f2', color: '#991b1b', borderRadius: 8 }}>{error}</div>}
+      {loading && <div style={{ color: '#64748b', fontSize: 13 }}>Loading club metrics...</div>}
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
+        <EnterpriseKpiCard label="Managed Teams" value={teams.length} hint="Active club squads" icon={<Shield size={18} />} tone="blue" />
+        <EnterpriseKpiCard label="Registered Athletes" value={athletes.length} hint="Club roster" icon={<Users size={18} />} tone="indigo" />
+        <EnterpriseKpiCard label="Active Contracts" value={activeContracts.length} hint={`${contracts.length} total contracts`} icon={<FileText size={18} />} tone="emerald" />
+        <EnterpriseKpiCard label="Pending Registrations" value={pendingRegs.length} hint="Awaiting review" icon={<Award size={18} />} tone="amber" />
       </div>
 
-      <div className="lx-grid-2">
-        <BarTrendChart
-          title="Club Roster & Deal Pipeline"
-          items={[
-            { label: 'Clubs', value: clubs, color: '#16a34a' },
-            { label: 'Athletes', value: athletes, color: '#2563eb' },
-            { label: 'Regs', value: regs, color: '#d97706' },
-            { label: 'Contracts', value: contracts, color: '#0891b2' },
-            { label: 'Transfers', value: transfers, color: '#ea580c' },
-          ]}
-        />
-        <DonutDistributionChart
-          title="Squad Operations Mix"
-          segments={[
-            { label: 'Athletes', value: athletes, color: '#2563eb' },
-            { label: 'Registrations', value: regs, color: '#f59e0b' },
-            { label: 'Contracts', value: contracts, color: '#0891b2' },
-            { label: 'Transfers', value: transfers, color: '#ea580c' },
-          ]}
-        />
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16 }}>
+        <EnterprisePanel title="Squad & Contract Overview">
+          <BarTrendChart
+            title="Club Counts"
+            items={[
+              { label: 'Teams', value: teams.length },
+              { label: 'Athletes', value: athletes.length },
+              { label: 'Contracts', value: activeContracts.length },
+              { label: 'Pending', value: pendingRegs.length },
+            ]}
+          />
+        </EnterprisePanel>
+
+        <EnterprisePanel title="Registration Breakdown">
+          <DonutDistributionChart
+            title="Registrations"
+            segments={[
+              { label: 'Pending', value: pendingRegs.length, color: '#f59e0b' },
+              { label: 'Processed', value: Math.max(0, registrations.length - pendingRegs.length), color: '#2563eb' },
+            ]}
+          />
+        </EnterprisePanel>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16 }}>
+        <EnterprisePanel title={`Pending Registrations (${pendingRegs.length})`}>
+          {pendingRegs.length === 0 ? <p style={{ color: '#64748b', fontSize: 13 }}>No pending registrations.</p> : pendingRegs.slice(0, 6).map((r, i) => (
+            <div key={String(r.id || i)} style={{ padding: '8px 0', borderBottom: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
+              <span>{String(r.athleteName || r.athleteId || 'Athlete')}</span>
+              <strong style={{ color: '#d97706' }}>{String(r.status || 'PENDING')}</strong>
+            </div>
+          ))}
+        </EnterprisePanel>
+
+        <EnterprisePanel title="Upcoming Team Fixtures">
+          {fixtures.length === 0 ? <p style={{ color: '#64748b', fontSize: 13 }}>No upcoming fixtures.</p> : fixtures.slice(0, 6).map((f, i) => (
+            <div key={String(f.id || i)} style={{ padding: '8px 0', borderBottom: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
+              <span>{String(f.homeTeamName || 'Home')} vs {String(f.awayTeamName || 'Away')}</span>
+              <span style={{ color: '#64748b' }}>{String(f.status || 'SCHEDULED')}</span>
+            </div>
+          ))}
+        </EnterprisePanel>
       </div>
     </div>
   );
