@@ -178,3 +178,38 @@ logging:
   level:
     com.leaguenex: ${LOG_LEVEL:INFO}
     org.hibernate.SQL: ${SQL_LOG_LEVEL:WARN}
+
+leaguenex:
+  polyglot:
+    mongodb:
+      enabled: ${MONGODB_ENABLED:false}
+      uri: ${MONGODB_URI:mongodb://localhost:27017/leaguenex}
+      database: ${MONGODB_DATABASE:leaguenex}
+      max-pool-size: ${MONGODB_MAX_POOL_SIZE:50}
+      min-pool-size: ${MONGODB_MIN_POOL_SIZE:5}
+      connect-timeout-ms: ${MONGODB_CONNECT_TIMEOUT_MS:5000}
+      server-selection-timeout-ms: ${MONGODB_SERVER_SELECTION_TIMEOUT_MS:5000}
+    influxdb:
+      enabled: ${INFLUXDB_ENABLED:false}
+      url: ${INFLUXDB_URL:http://localhost:8086}
+      org: ${INFLUXDB_ORG:leaguenex}
+      bucket: ${INFLUXDB_BUCKET:system_metrics}
+      token: ${INFLUXDB_TOKEN:}
+      batch-size: ${INFLUXDB_BATCH_SIZE:500}
+      flush-interval-ms: ${INFLUXDB_FLUSH_INTERVAL_MS:1000}
+      retention-days: ${INFLUXDB_RETENTION_DAYS:90}
+    dynamodb:
+      enabled: ${DYNAMODB_ENABLED:false}
+      region: ${AWS_REGION:ap-south-1}
+      endpoint: ${DYNAMODB_ENDPOINT:}
+      table-prefix: ${DYNAMODB_TABLE_PREFIX:leaguenex_}
+      request-timeout-ms: ${DYNAMODB_REQUEST_TIMEOUT_MS:3000}
+      max-concurrency: ${DYNAMODB_MAX_CONCURRENCY:100}
+    cassandra:
+      enabled: ${CASSANDRA_ENABLED:false}
+      contact-points: ${CASSANDRA_CONTACT_POINTS:localhost}
+      port: ${CASSANDRA_PORT:9042}
+      datacenter: ${CASSANDRA_DATACENTER:datacenter1}
+      keyspace: ${CASSANDRA_KEYSPACE:leaguenex_chat}
+      request-timeout-ms: ${CASSANDRA_REQUEST_TIMEOUT_MS:5000}
+      pool-local-size: ${CASSANDRA_POOL_LOCAL_SIZE:4}
