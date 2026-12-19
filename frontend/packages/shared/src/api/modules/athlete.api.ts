@@ -29,8 +29,14 @@ export function createAthleteApi(http: AxiosInstance) {
       unwrap(http.delete<ApiResponse<void>>(`/api/v1/athletes/${athleteId}/sport-profiles/${sportCode}`)),
     listAthleteDocuments: (athleteId: string) =>
       unwrap(http.get<ApiResponse<GenericRecord[]>>(`/api/v1/athletes/${athleteId}/documents`)),
-    addAthleteDocument: (athleteId: string, body: GenericRecord) =>
-      unwrap(http.post<ApiResponse<GenericRecord>>(`/api/v1/athletes/${athleteId}/documents`, body)),
+    addAthleteDocument: (athleteId: string, body: FormData | GenericRecord) =>
+      unwrap(
+        http.post<ApiResponse<GenericRecord>>(
+          `/api/v1/athletes/${athleteId}/documents`,
+          body,
+          body instanceof FormData ? { headers: { 'Content-Type': 'multipart/form-data' } } : undefined
+        )
+      ),
     getAthleteDocument: (athleteId: string, documentId: string) =>
       unwrap(http.get<ApiResponse<GenericRecord>>(`/api/v1/athletes/${athleteId}/documents/${documentId}`)),
     verifyAthleteDocument: (athleteId: string, documentId: string, body: { verificationStatus: string; note?: string }) =>

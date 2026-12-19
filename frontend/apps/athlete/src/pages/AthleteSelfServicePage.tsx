@@ -19,7 +19,9 @@ export function AthleteSelfServicePage() {
   const [selectedCaseId, setSelectedCaseId] = useState('');
   const [caseAppeals, setCaseAppeals] = useState<GenericRecord[]>([]);
   const [appealReason, setAppealReason] = useState('');
-  const [docForm, setDocForm] = useState({ documentType: 'ID_CARD', fileUploadId: '' });
+  const [docType, setDocType] = useState('ID_CARD');
+  const [docFile, setDocFile] = useState<File | null>(null);
+  const [docBusy, setDocBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
@@ -132,16 +134,27 @@ export function AthleteSelfServicePage() {
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
-                await api.athlete.addAthleteDocument(String(profile?.id), docForm);
-                setDocForm({ documentType: 'ID_CARD', fileUploadId: '' });
-                setMsg('Document added');
-                await load();
+                if (!docFile) { setErr('Please select a document file'); return; }
+                setDocBusy(true); setErr(null); setMsg(null);
+                try {
+                  const fd = new FormData();
+                  fd.append('file', docFile);
+                  fd.append('documentType', docType);
+                  await api.athlete.addAthleteDocument(String(profile?.id), fd);
+                  setDocFile(null);
+                  setMsg('Document uploaded');
+                  await load();
+                } catch (error: any) {
+                  setErr(error?.message || 'Document upload failed');
+                } finally {
+                  setDocBusy(false);
+                }
               }}
               style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: 6 }}
             >
-              <input className="lx-input" placeholder="Document Type" value={docForm.documentType} onChange={(e) => setDocForm({ ...docForm, documentType: e.target.value })} required />
-              <input className="lx-input" placeholder="File Upload UUID" value={docForm.fileUploadId} onChange={(e) => setDocForm({ ...docForm, fileUploadId: e.target.value })} required />
-              <button type="submit" className="lx-btn lx-btn-primary">Attach</button>
+              <input className="lx-input" placeholder="Document Type" value={docType} onChange={(e) => setDocType(e.target.value)} required />
+              <input type="file" accept=".jpg,.jpeg,.png,.webp,.pdf" onChange={(e) => setDocFile(e.target.files?.[0] || null)} required />
+              <button disabled={docBusy} type="submit" className="lx-btn lx-btn-primary">{docBusy ? 'Uploading...' : 'Upload'}</button>
             </form>
           )}
           <DataTable
