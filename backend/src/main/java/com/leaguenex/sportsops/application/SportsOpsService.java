@@ -163,6 +163,14 @@ public class SportsOpsService {
 
     @Transactional(readOnly = true)
     public List<Map<String, Object>> listAthleteClearances(UUID athleteId) {
+        if (scopedAccessService.hasRole("ATHLETE")) {
+            Long own = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM athletes WHERE id = ? AND user_id = ?",
+                    Long.class, athleteId, currentUserId());
+            if (own == null || own == 0) {
+                throw new ForbiddenException("Athletes can only view their own medical clearances");
+            }
+        }
         if (scopedAccessService.hasRole("COACH")) {
             return jdbcTemplate.queryForList(
                     "SELECT id, athlete_id, severity, recovery_progress_pct, clearance_status, updated_at FROM medical_rehab_plans WHERE athlete_id = ?",
@@ -180,14 +188,22 @@ public class SportsOpsService {
         if (!scopedAccessService.isSuperAdmin() && !scopedAccessService.hasRole("COACH")) {
             throw new ForbiddenException("Only COACH or SUPER_ADMIN can update strategies");
         }
-        int updated = jdbcTemplate.update("""
-                UPDATE tactical_strategies
-                SET title = COALESCE(?, title), instructions = COALESCE(?, instructions),
-                    positions_json = COALESCE(?::jsonb, positions_json),
-                    set_pieces_json = COALESCE(?::jsonb, set_pieces_json), updated_at = NOW()
-                WHERE id = ?
-                """, title, instructions, positionsJson, setPiecesJson, strategyId);
-        if (updated == 0) throw new NotFoundException("Strategy not found");
+        int updated = scopedAccessService.isSuperAdmin()
+                ? jdbcTemplate.update("""
+                        UPDATE tactical_strategies
+                        SET title = COALESCE(?, title), instructions = COALESCE(?, instructions),
+                            positions_json = COALESCE(?::jsonb, positions_json),
+                            set_pieces_json = COALESCE(?::jsonb, set_pieces_json), updated_at = NOW()
+                        WHERE id = ?
+                        """, title, instructions, positionsJson, setPiecesJson, strategyId)
+                : jdbcTemplate.update("""
+                        UPDATE tactical_strategies
+                        SET title = COALESCE(?, title), instructions = COALESCE(?, instructions),
+                            positions_json = COALESCE(?::jsonb, positions_json),
+                            set_pieces_json = COALESCE(?::jsonb, set_pieces_json), updated_at = NOW()
+                        WHERE id = ? AND created_by = ?
+                        """, title, instructions, positionsJson, setPiecesJson, strategyId, currentUserId());
+        if (updated == 0) throw new NotFoundException("Strategy not found or unauthorized");
         return Map.of("id", strategyId, "updated", true);
     }
 
@@ -196,7 +212,10 @@ public class SportsOpsService {
         if (!scopedAccessService.isSuperAdmin() && !scopedAccessService.hasRole("COACH")) {
             throw new ForbiddenException("Only COACH or SUPER_ADMIN can delete strategies");
         }
-        jdbcTemplate.update("DELETE FROM tactical_strategies WHERE id = ?", strategyId);
+        int deleted = scopedAccessService.isSuperAdmin()
+                ? jdbcTemplate.update("DELETE FROM tactical_strategies WHERE id = ?", strategyId)
+                : jdbcTemplate.update("DELETE FROM tactical_strategies WHERE id = ? AND created_by = ?", strategyId, currentUserId());
+        if (deleted == 0) throw new NotFoundException("Strategy not found or unauthorized");
     }
 
     @Transactional
@@ -204,11 +223,10 @@ public class SportsOpsService {
         if (!scopedAccessService.isSuperAdmin() && !scopedAccessService.hasRole("COACH")) {
             throw new ForbiddenException("Only COACH or SUPER_ADMIN can share strategies");
         }
-        jdbcTemplate.update("""
-                UPDATE tactical_strategies
-                SET shared_with_users = shared_with_users || to_jsonb(?::text), updated_at = NOW()
-                WHERE id = ?
-                """, targetUserId.toString(), strategyId);
+        int updated = scopedAccessService.isSuperAdmin()
+                ? jdbcTemplate.update("UPDATE tactical_strategies SET shared_with_users = shared_with_users || to_jsonb(?::text), updated_at = NOW() WHERE id = ?", targetUserId.toString(), strategyId)
+                : jdbcTemplate.update("UPDATE tactical_strategies SET shared_with_users = shared_with_users || to_jsonb(?::text), updated_at = NOW() WHERE id = ? AND created_by = ?", targetUserId.toString(), strategyId, currentUserId());
+        if (updated == 0) throw new NotFoundException("Strategy not found or unauthorized");
         return Map.of("strategyId", strategyId, "sharedWith", targetUserId);
     }
 

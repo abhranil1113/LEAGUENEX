@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Bell, LayoutDashboard, Radio, ShieldAlert, User } from 'lucide-react';
 import {
   AuthProvider,
+  RefereeOpsPage,
   ForgotPasswordPage,
   IntelligenceSuitePage,
   LiveScorecardPage,
@@ -88,6 +89,7 @@ export function App() {
           <Route path="/hub" element={<PortalFrame><PlatformHubPage /></PortalFrame>} />
           <Route path="/live-matches" element={<PortalFrame><MatchLiveConsolePage /></PortalFrame>} />
           <Route path="/discipline" element={<PortalFrame><RefereeDisciplinePage /></PortalFrame>} />
+          <Route path="/referees/ops" element={<PortalFrame><RefereeOpsPage mode="REFEREE" /></PortalFrame>} />
 
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

@@ -88,6 +88,15 @@ public class CommercialOpsService {
     @Transactional
     public Map<String, Object> submitTransferOffer(UUID listingId, UUID buyingClubId, BigDecimal offerAmount, String message) {
         scopedAccessService.requireClubAccess(buyingClubId);
+        if (offerAmount == null || offerAmount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new BadRequestException("Offer amount must be positive");
+        }
+        Long open = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM transfer_market_listings WHERE id = ? AND status = 'OPEN'",
+                Long.class, listingId);
+        if (open == null || open == 0) {
+            throw new BadRequestException("Transfer listing is not open for offers");
+        }
         UUID id = UUID.randomUUID();
         jdbcTemplate.update("INSERT INTO transfer_market_offers (id, listing_id, buying_club_id, offer_amount, message) VALUES (?, ?, ?, ?, ?)",
                 id, listingId, buyingClubId, offerAmount, message);
@@ -97,6 +106,18 @@ public class CommercialOpsService {
     // 8. Venue Booking Marketplace
     @Transactional
     public Map<String, Object> bookVenueSlot(UUID venueId, LocalDate slotDate, LocalTime startTime, LocalTime endTime, BigDecimal fee) {
+        if (startTime == null || endTime == null || !startTime.isBefore(endTime)) {
+            throw new BadRequestException("startTime must be before endTime");
+        }
+        jdbcTemplate.queryForObject("SELECT pg_advisory_xact_lock(hashtext(?))", Object.class, "venue_book_" + venueId + "_" + slotDate);
+        Long overlaps = jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM venue_marketplace_bookings
+                WHERE venue_id = ? AND slot_date = ? AND status <> 'CANCELLED'
+                  AND start_time < ? AND end_time > ?
+                """, Long.class, venueId, slotDate, endTime, startTime);
+        if (overlaps != null && overlaps > 0) {
+            throw new BadRequestException("Venue slot overlaps with an existing booking");
+        }
         UUID id = UUID.randomUUID();
         try {
             jdbcTemplate.update("""
@@ -237,6 +258,17 @@ public class CommercialOpsService {
     public Map<String, Object> createPrizePayout(UUID poolId, UUID recipientId, BigDecimal amount) {
         if (!scopedAccessService.isSuperAdmin() && !scopedAccessService.hasRole("LEAGUE_ADMIN")) {
             throw new ForbiddenException("Only LEAGUE_ADMIN or SUPER_ADMIN can create prize payouts");
+        }
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new BadRequestException("Payout amount must be positive");
+        }
+        BigDecimal totalPool = jdbcTemplate.queryForObject(
+                "SELECT total_pool FROM competition_prize_pools WHERE id = ? FOR UPDATE", BigDecimal.class, poolId);
+        BigDecimal allocated = jdbcTemplate.queryForObject(
+                "SELECT COALESCE(SUM(amount), 0) FROM prize_payouts WHERE pool_id = ? AND status <> 'REJECTED'",
+                BigDecimal.class, poolId);
+        if (totalPool == null || allocated.add(amount).compareTo(totalPool) > 0) {
+            throw new BadRequestException("Payout exceeds available prize pool balance");
         }
         UUID id = UUID.randomUUID();
         jdbcTemplate.update("INSERT INTO prize_payouts (id, pool_id, recipient_id, amount) VALUES (?, ?, ?, ?)",

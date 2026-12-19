@@ -1,27 +1,38 @@
-name: LEAGUENEX Backend CI
+name: LEAGUENEX CI
 
 on:
   push:
-    branches: [main, develop]
+    branches: [ main ]
   pull_request:
-    branches: [main, develop]
+    branches: [ main ]
 
 jobs:
   backend-verify:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
+          distribution: temurin
           java-version: '21'
-          distribution: 'temurin'
           cache: maven
+      - name: Run Maven clean verify (Unit, Integration & Flyway V1-V39 via Testcontainers)
+        run: mvn -f backend/pom.xml clean verify
 
-      - name: Compile and run tests
-        run: mvn -f backend/pom.xml -B clean verify
-
-      - name: Build Docker image
-        run: docker build -t leaguenex-backend:${{ github.sha }} -f backend/Dockerfile backend
+  frontend-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies
+        run: npm --prefix frontend ci
+      - name: Typecheck all 7 portals
+        run: npm --prefix frontend run typecheck
+      - name: Run Vitest suite
+        run: npm --prefix frontend run test
+      - name: Build all 7 portals
+        run: npm --prefix frontend run build:all
