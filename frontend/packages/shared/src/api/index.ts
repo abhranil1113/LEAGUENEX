@@ -19,6 +19,7 @@ import { createFanPortalApi } from './modules/fanPortal.api';
 import { createAdvancedModulesApi } from './modules/advancedModules.api';
 import { createFanEngagementApi } from './modules/fanEngagement.api';
 import { createSupportMonitoringApi } from './modules/supportMonitoring.api';
+import { createOps11Api } from './modules/ops11.api';
 
 export function createLeaguenexApi(http: AxiosInstance) {
   return {
@@ -42,6 +43,7 @@ export function createLeaguenexApi(http: AxiosInstance) {
     advanced: createAdvancedModulesApi(http),
     fanEngagement: createFanEngagementApi(http),
     support: createSupportMonitoringApi(http),
+    ops11: createOps11Api(http),
   };
 }
 
