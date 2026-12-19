@@ -172,4 +172,103 @@ public class SportsOpsService {
                 "SELECT * FROM medical_rehab_plans WHERE athlete_id = ? ORDER BY created_at DESC",
                 athleteId);
     }
+
+    // ==================== EXTENDED PHASE 1 WORKFLOWS ====================
+
+    @Transactional
+    public Map<String, Object> updateStrategy(UUID strategyId, String title, String instructions, String positionsJson, String setPiecesJson) {
+        if (!scopedAccessService.isSuperAdmin() && !scopedAccessService.hasRole("COACH")) {
+            throw new ForbiddenException("Only COACH or SUPER_ADMIN can update strategies");
+        }
+        int updated = jdbcTemplate.update("""
+                UPDATE tactical_strategies
+                SET title = COALESCE(?, title), instructions = COALESCE(?, instructions),
+                    positions_json = COALESCE(?::jsonb, positions_json),
+                    set_pieces_json = COALESCE(?::jsonb, set_pieces_json), updated_at = NOW()
+                WHERE id = ?
+                """, title, instructions, positionsJson, setPiecesJson, strategyId);
+        if (updated == 0) throw new NotFoundException("Strategy not found");
+        return Map.of("id", strategyId, "updated", true);
+    }
+
+    @Transactional
+    public void deleteStrategy(UUID strategyId) {
+        if (!scopedAccessService.isSuperAdmin() && !scopedAccessService.hasRole("COACH")) {
+            throw new ForbiddenException("Only COACH or SUPER_ADMIN can delete strategies");
+        }
+        jdbcTemplate.update("DELETE FROM tactical_strategies WHERE id = ?", strategyId);
+    }
+
+    @Transactional
+    public Map<String, Object> shareStrategy(UUID strategyId, UUID targetUserId) {
+        if (!scopedAccessService.isSuperAdmin() && !scopedAccessService.hasRole("COACH")) {
+            throw new ForbiddenException("Only COACH or SUPER_ADMIN can share strategies");
+        }
+        jdbcTemplate.update("""
+                UPDATE tactical_strategies
+                SET shared_with_users = shared_with_users || to_jsonb(?::text), updated_at = NOW()
+                WHERE id = ?
+                """, targetUserId.toString(), strategyId);
+        return Map.of("strategyId", strategyId, "sharedWith", targetUserId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> listStrategiesSharedWithMe() {
+        return jdbcTemplate.queryForList(
+                "SELECT * FROM tactical_strategies WHERE shared_with_users @> to_jsonb(?::text) ORDER BY updated_at DESC LIMIT 50",
+                currentUserId().toString());
+    }
+
+    @Transactional
+    public void deleteRefereeAvailability(UUID slotId) {
+        int deleted = jdbcTemplate.update(
+                "DELETE FROM referee_availability_slots WHERE id = ? AND referee_id = ?",
+                slotId, currentUserId());
+        if (deleted == 0) throw new NotFoundException("Availability slot not found");
+    }
+
+    @Transactional
+    public Map<String, Object> rateRefereeAssignment(UUID assignmentId, int rating, String comments) {
+        if (!scopedAccessService.isSuperAdmin() && !scopedAccessService.hasRole("LEAGUE_ADMIN")) {
+            throw new ForbiddenException("Only LEAGUE_ADMIN or SUPER_ADMIN can rate referee assignments");
+        }
+        if (rating < 1 || rating > 5) throw new BadRequestException("Rating must be between 1 and 5");
+        jdbcTemplate.update("UPDATE referee_assignments_v2 SET rating = ?, comments = ? WHERE id = ?",
+                rating, comments, assignmentId);
+        return Map.of("id", assignmentId, "rating", rating);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> listMyRefereePayments() {
+        return jdbcTemplate.queryForList(
+                "SELECT id, fixture_id, role_type, status, fee_amount, paid_status, created_at FROM referee_assignments_v2 WHERE referee_id = ? ORDER BY created_at DESC",
+                currentUserId());
+    }
+
+    @Transactional
+    public Map<String, Object> createAgeGroup(UUID academyId, String name, int minAge, int maxAge) {
+        UUID id = UUID.randomUUID();
+        jdbcTemplate.update("INSERT INTO academy_age_groups (id, academy_id, name, min_age, max_age) VALUES (?, ?, ?, ?, ?)",
+                id, academyId, name, minAge, maxAge);
+        return Map.of("id", id, "academyId", academyId, "name", name);
+    }
+
+    @Transactional
+    public Map<String, Object> updateDevelopmentProgress(UUID planId, int progressPct, String status) {
+        if (progressPct < 0 || progressPct > 100) throw new BadRequestException("Progress must be 0-100");
+        jdbcTemplate.update("UPDATE academy_development_plans SET progress_pct = ?, status = COALESCE(?, status) WHERE id = ?",
+                progressPct, status, planId);
+        return Map.of("id", planId, "progressPct", progressPct);
+    }
+
+    @Transactional
+    public Map<String, Object> updateRehabProgress(UUID planId, int progressPct) {
+        if (!scopedAccessService.isSuperAdmin() && !scopedAccessService.hasRole("CLUB_ADMIN")) {
+            throw new ForbiddenException("Only authorized medical/club administrators can update rehab progress");
+        }
+        if (progressPct < 0 || progressPct > 100) throw new BadRequestException("Progress must be 0-100");
+        jdbcTemplate.update("UPDATE medical_rehab_plans SET recovery_progress_pct = ?, updated_at = NOW() WHERE id = ?",
+                progressPct, planId);
+        return Map.of("id", planId, "recoveryProgressPct", progressPct);
+    }
 }

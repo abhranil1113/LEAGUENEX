@@ -15,6 +15,8 @@ import {
 } from 'lucide-react';
 import {
   AuthProvider,
+  FinanceLedgerPage,
+  SubscriptionsPage,
   FileVaultPage,
   ForgotPasswordPage,
   IntelligenceSuitePage,
@@ -129,6 +131,8 @@ export function App() {
           <Route path="/fans" element={<PortalFrame><FanManagementPage /></PortalFrame>} />
           <Route path="/orgs-sports" element={<PortalFrame><OrganizationsAndSportsPage /></PortalFrame>} />
           <Route path="/system-ops" element={<PortalFrame><SystemOpsPage /></PortalFrame>} />
+          <Route path="/billing/plans" element={<PortalFrame><SubscriptionsPage /></PortalFrame>} />
+          <Route path="/finance/ledger" element={<PortalFrame><FinanceLedgerPage /></PortalFrame>} />
           <Route path="/files" element={<PortalFrame><FileVaultPage canScan /></PortalFrame>} />
           <Route path="/matches" element={<PortalFrame><MatchLiveConsolePage canVerify /></PortalFrame>} />
           <Route path="/standings" element={<PortalFrame><StandingsRankingsPage canRecalculate /></PortalFrame>} />

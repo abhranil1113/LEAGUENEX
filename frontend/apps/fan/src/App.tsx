@@ -24,6 +24,7 @@ import {
 import { FanTicketingPage } from './pages/FanTicketingPage';
 import { WinPredictorPage } from './pages/WinPredictorPage';
 import { FanEngagementPage } from './pages/FanEngagementPage';
+import { MerchandiseShopPage } from '@leaguenex/shared';
 
 const BRANDING: PortalBranding = {
   appName: 'LEAGUENEX',
@@ -77,6 +78,7 @@ export default function App() {
                 <Route path="/tickets" element={<FanTicketingPage />} />
                 <Route path="/win-predictor" element={<WinPredictorPage />} />
                 <Route path="/engagement" element={<FanEngagementPage />} />
+                <Route path="/shop" element={<MerchandiseShopPage />} />
                 <Route path="/polls" element={<FanPollsPage />} />
                 <Route path="/directory" element={<FanDirectoryPage />} />
                 <Route path="/standings" element={<StandingsRankingsPage />} />

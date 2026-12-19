@@ -3,6 +3,8 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Bell, Calendar, LayoutDashboard, MapPin, Radio, Search, Trophy, User } from 'lucide-react';
 import {
   AuthProvider,
+  PrizeDistributionPage,
+  SponsorshipContractsPage,
   ForgotPasswordPage,
   IntelligenceSuitePage,
   LiveScorecardPage,
@@ -109,6 +111,8 @@ export function App() {
           <Route path="/venues-fixtures" element={<PortalFrame><VenuesAndFixturesPage /></PortalFrame>} />
           <Route path="/matches" element={<PortalFrame><MatchLiveConsolePage canVerify /></PortalFrame>} />
           <Route path="/sponsors-ads" element={<PortalFrame><SponsorsAndAdsPage /></PortalFrame>} />
+          <Route path="/sponsorship/contracts" element={<PortalFrame><SponsorshipContractsPage /></PortalFrame>} />
+          <Route path="/prizes/pools" element={<PortalFrame><PrizeDistributionPage /></PortalFrame>} />
           <Route path="/standings" element={<PortalFrame><StandingsRankingsPage canRecalculate /></PortalFrame>} />
 
           <Route path="*" element={<Navigate to="/" replace />} />

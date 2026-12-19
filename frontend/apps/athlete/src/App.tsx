@@ -4,6 +4,7 @@ import { Award, Bell, LayoutDashboard, Search, Trophy, User } from 'lucide-react
 import {
   AthleteHealthPage,
   AuthProvider,
+  MedicalRehabPage,
   TrainingAttendancePage,
   ForgotPasswordPage,
   IntelligenceSuitePage,
@@ -95,6 +96,7 @@ export function App() {
           <Route path="/athlete-career" element={<PortalFrame><AthleteSelfServicePage /></PortalFrame>} />
           <Route path="/health" element={<PortalFrame><AthleteHealthPage /></PortalFrame>} />
           <Route path="/training-attendance" element={<PortalFrame><TrainingAttendancePage mode="ATHLETE" /></PortalFrame>} />
+          <Route path="/medical/clearances" element={<PortalFrame><MedicalRehabPage /></PortalFrame>} />
           <Route path="/standings" element={<PortalFrame><StandingsRankingsPage /></PortalFrame>} />
           <Route path="/search" element={<PortalFrame><SearchPage /></PortalFrame>} />
 

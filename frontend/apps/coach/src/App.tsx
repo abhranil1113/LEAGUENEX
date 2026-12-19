@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Bell, LayoutDashboard, Radio, Search, Trophy, User, Users } from 'lucide-react';
 import {
   AuthProvider,
+  TacticalPlannerPage,
   TrainingAttendancePage,
   ForgotPasswordPage,
   IntelligenceSuitePage,
@@ -95,6 +96,7 @@ export function App() {
           <Route path="/hub" element={<PortalFrame><PlatformHubPage /></PortalFrame>} />
           <Route path="/roster" element={<PortalFrame><CoachRosterPage /></PortalFrame>} />
           <Route path="/training-attendance" element={<PortalFrame><TrainingAttendancePage mode="COACH" /></PortalFrame>} />
+          <Route path="/tactics/planner" element={<PortalFrame><TacticalPlannerPage /></PortalFrame>} />
           <Route path="/matches" element={<PortalFrame><MatchLiveConsolePage /></PortalFrame>} />
           <Route path="/standings" element={<PortalFrame><StandingsRankingsPage /></PortalFrame>} />
 

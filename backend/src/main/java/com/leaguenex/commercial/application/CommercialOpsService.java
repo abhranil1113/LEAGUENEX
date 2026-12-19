@@ -172,4 +172,88 @@ public class CommercialOpsService {
     public List<Map<String, Object>> listPrizePools(UUID competitionId) {
         return jdbcTemplate.queryForList("SELECT * FROM competition_prize_pools WHERE competition_id = ? ORDER BY created_at DESC", competitionId);
     }
+
+    // ==================== EXTENDED PHASE 2 WORKFLOWS ====================
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> getClubSubscription(UUID clubId) {
+        scopedAccessService.requireClubAccess(clubId);
+        return jdbcTemplate.queryForList(
+                "SELECT cs.*, p.name AS plan_name, p.monthly_price FROM club_subscriptions cs JOIN club_subscription_plans p ON p.id = cs.plan_id WHERE cs.club_id = ? ORDER BY cs.created_at DESC",
+                clubId);
+    }
+
+    @Transactional
+    public Map<String, Object> cancelClubSubscription(UUID clubId) {
+        scopedAccessService.requireClubAccess(clubId);
+        jdbcTemplate.update("UPDATE club_subscriptions SET status = 'CANCELLED' WHERE club_id = ? AND status = 'ACTIVE'", clubId);
+        return Map.of("clubId", clubId, "status", "CANCELLED");
+    }
+
+    @Transactional
+    public Map<String, Object> withdrawTransferListing(UUID listingId) {
+        jdbcTemplate.update("UPDATE transfer_market_listings SET status = 'WITHDRAWN' WHERE id = ? AND status = 'OPEN'", listingId);
+        return Map.of("listingId", listingId, "status", "WITHDRAWN");
+    }
+
+    @Transactional
+    public Map<String, Object> respondTransferOffer(UUID offerId, String status) {
+        String norm = status == null ? "" : status.trim().toUpperCase();
+        if (!Set.of("ACCEPTED", "REJECTED", "COUNTERED", "WITHDRAWN").contains(norm)) {
+            throw new BadRequestException("Invalid offer status: " + status);
+        }
+        jdbcTemplate.update("UPDATE transfer_market_offers SET status = ? WHERE id = ?", norm, offerId);
+        return Map.of("offerId", offerId, "status", norm);
+    }
+
+    @Transactional
+    public Map<String, Object> cancelVenueBooking(UUID bookingId) {
+        int updated = jdbcTemplate.update(
+                "UPDATE venue_marketplace_bookings SET status = 'CANCELLED' WHERE id = ? AND booked_by = ?",
+                bookingId, currentUserId());
+        if (updated == 0) throw new BadRequestException("Booking not found or unauthorized");
+        return Map.of("bookingId", bookingId, "status", "CANCELLED");
+    }
+
+    @Transactional
+    public Map<String, Object> cancelShopOrder(UUID orderId) {
+        int updated = jdbcTemplate.update(
+                "UPDATE shop_orders SET status = 'CANCELLED' WHERE id = ? AND user_id = ? AND status = 'PLACED'",
+                orderId, currentUserId());
+        if (updated == 0) throw new BadRequestException("Order cannot be cancelled");
+        return Map.of("orderId", orderId, "status", "CANCELLED");
+    }
+
+    @Transactional
+    public Map<String, Object> activateSponsorshipContract(UUID contractId) {
+        if (!scopedAccessService.isSuperAdmin() && !scopedAccessService.hasRole("LEAGUE_ADMIN")) {
+            throw new ForbiddenException("Only LEAGUE_ADMIN or SUPER_ADMIN can activate contracts");
+        }
+        jdbcTemplate.update("UPDATE sponsorship_contracts_v2 SET status = 'ACTIVE' WHERE id = ? AND status = 'DRAFT'", contractId);
+        return Map.of("contractId", contractId, "status", "ACTIVE");
+    }
+
+    @Transactional
+    public Map<String, Object> createPrizePayout(UUID poolId, UUID recipientId, BigDecimal amount) {
+        if (!scopedAccessService.isSuperAdmin() && !scopedAccessService.hasRole("LEAGUE_ADMIN")) {
+            throw new ForbiddenException("Only LEAGUE_ADMIN or SUPER_ADMIN can create prize payouts");
+        }
+        UUID id = UUID.randomUUID();
+        jdbcTemplate.update("INSERT INTO prize_payouts (id, pool_id, recipient_id, amount) VALUES (?, ?, ?, ?)",
+                id, poolId, recipientId, amount);
+        return Map.of("id", id, "poolId", poolId, "status", "PENDING");
+    }
+
+    @Transactional
+    public Map<String, Object> approvePrizePayout(UUID payoutId, String status) {
+        if (!scopedAccessService.isSuperAdmin() && !scopedAccessService.hasRole("LEAGUE_ADMIN")) {
+            throw new ForbiddenException("Only LEAGUE_ADMIN or SUPER_ADMIN can approve payouts");
+        }
+        String norm = status == null ? "" : status.trim().toUpperCase();
+        if (!Set.of("APPROVED", "REJECTED", "PAID").contains(norm)) {
+            throw new BadRequestException("Invalid payout status: " + status);
+        }
+        jdbcTemplate.update("UPDATE prize_payouts SET status = ? WHERE id = ?", norm, payoutId);
+        return Map.of("payoutId", payoutId, "status", norm);
+    }
 }

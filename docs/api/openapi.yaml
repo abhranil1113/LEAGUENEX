@@ -17127,6 +17127,337 @@ paths:
           application/json:
             schema:
               type: object
+  /api/v1/academy/age-groups:
+    post:
+      tags:
+      - Sports Operations (Modules 1-4)
+      summary: POST /api/v1/academy/age-groups
+      responses:
+        '200':
+          description: Success
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/academy/development-plans/{planId}/progress:
+    patch:
+      tags:
+      - Sports Operations (Modules 1-4)
+      summary: PATCH /api/v1/academy/development-plans/{planId}/progress
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: planId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/billing/clubs/{clubId}/cancel:
+    post:
+      tags:
+      - Commercial & Financial (Modules 5-11)
+      summary: POST /api/v1/billing/clubs/{clubId}/cancel
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: clubId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/billing/clubs/{clubId}/subscription:
+    get:
+      tags:
+      - Commercial & Financial (Modules 5-11)
+      summary: GET /api/v1/billing/clubs/{clubId}/subscription
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: clubId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/medical/rehab-plans/{planId}/progress:
+    patch:
+      tags:
+      - Sports Operations (Modules 1-4)
+      summary: PATCH /api/v1/medical/rehab-plans/{planId}/progress
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: planId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/prizes/payouts/{payoutId}/approve:
+    patch:
+      tags:
+      - Commercial & Financial (Modules 5-11)
+      summary: PATCH /api/v1/prizes/payouts/{payoutId}/approve
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: payoutId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/prizes/pools/{poolId}/payouts:
+    post:
+      tags:
+      - Commercial & Financial (Modules 5-11)
+      summary: POST /api/v1/prizes/pools/{poolId}/payouts
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: poolId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/referees/assignments/{assignmentId}/rate:
+    post:
+      tags:
+      - Sports Operations (Modules 1-4)
+      summary: POST /api/v1/referees/assignments/{assignmentId}/rate
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: assignmentId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/referees/availability/{slotId}:
+    delete:
+      tags:
+      - Sports Operations (Modules 1-4)
+      summary: DELETE /api/v1/referees/availability/{slotId}
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: slotId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/referees/payments/me:
+    get:
+      tags:
+      - Sports Operations (Modules 1-4)
+      summary: GET /api/v1/referees/payments/me
+      responses:
+        '200':
+          description: Success
+  /api/v1/shop/orders/{orderId}/cancel:
+    patch:
+      tags:
+      - Commercial & Financial (Modules 5-11)
+      summary: PATCH /api/v1/shop/orders/{orderId}/cancel
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: orderId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/sponsorship/contracts/{contractId}/activate:
+    patch:
+      tags:
+      - Commercial & Financial (Modules 5-11)
+      summary: PATCH /api/v1/sponsorship/contracts/{contractId}/activate
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: contractId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/tactics/strategies/shared-with-me:
+    get:
+      tags:
+      - Sports Operations (Modules 1-4)
+      summary: GET /api/v1/tactics/strategies/shared-with-me
+      responses:
+        '200':
+          description: Success
+  /api/v1/tactics/strategies/{strategyId}:
+    put:
+      tags:
+      - Sports Operations (Modules 1-4)
+      summary: PUT /api/v1/tactics/strategies/{strategyId}
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: strategyId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+    delete:
+      tags:
+      - Sports Operations (Modules 1-4)
+      summary: DELETE /api/v1/tactics/strategies/{strategyId}
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: strategyId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/tactics/strategies/{strategyId}/share:
+    post:
+      tags:
+      - Sports Operations (Modules 1-4)
+      summary: POST /api/v1/tactics/strategies/{strategyId}/share
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: strategyId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/transfers/market/listings/{listingId}/withdraw:
+    patch:
+      tags:
+      - Commercial & Financial (Modules 5-11)
+      summary: PATCH /api/v1/transfers/market/listings/{listingId}/withdraw
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: listingId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/transfers/market/offers/{offerId}/respond:
+    patch:
+      tags:
+      - Commercial & Financial (Modules 5-11)
+      summary: PATCH /api/v1/transfers/market/offers/{offerId}/respond
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: offerId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/venues/market/bookings/{bookingId}/cancel:
+    patch:
+      tags:
+      - Commercial & Financial (Modules 5-11)
+      summary: PATCH /api/v1/venues/market/bookings/{bookingId}/cancel
+      responses:
+        '200':
+          description: Success
+      parameters:
+      - name: bookingId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
 components:
   securitySchemes:
     bearerAuth:

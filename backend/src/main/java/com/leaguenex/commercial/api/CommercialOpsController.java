@@ -143,4 +143,64 @@ public class CommercialOpsController {
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> listPrizePools(@RequestParam UUID competitionId) {
         return ResponseEntity.ok(ApiResponse.ok(service.listPrizePools(competitionId)));
     }
+
+    @GetMapping("/billing/clubs/{clubId}/subscription")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','CLUB_ADMIN')")
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getClubSub(@PathVariable UUID clubId) {
+        return ResponseEntity.ok(ApiResponse.ok(service.getClubSubscription(clubId)));
+    }
+
+    @PostMapping("/billing/clubs/{clubId}/cancel")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','CLUB_ADMIN')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> cancelClubSub(@PathVariable UUID clubId) {
+        return ResponseEntity.ok(ApiResponse.ok(service.cancelClubSubscription(clubId)));
+    }
+
+    @PatchMapping("/transfers/market/listings/{listingId}/withdraw")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','CLUB_ADMIN')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> withdrawListing(@PathVariable UUID listingId) {
+        return ResponseEntity.ok(ApiResponse.ok(service.withdrawTransferListing(listingId)));
+    }
+
+    @PatchMapping("/transfers/market/offers/{offerId}/respond")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','CLUB_ADMIN')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> respondOffer(
+            @PathVariable UUID offerId, @RequestBody Map<String, String> body) {
+        return ResponseEntity.ok(ApiResponse.ok(service.respondTransferOffer(offerId, body.get("status"))));
+    }
+
+    @PatchMapping("/venues/market/bookings/{bookingId}/cancel")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> cancelVenueBooking(@PathVariable UUID bookingId) {
+        return ResponseEntity.ok(ApiResponse.ok(service.cancelVenueBooking(bookingId)));
+    }
+
+    @PatchMapping("/shop/orders/{orderId}/cancel")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> cancelShopOrder(@PathVariable UUID orderId) {
+        return ResponseEntity.ok(ApiResponse.ok(service.cancelShopOrder(orderId)));
+    }
+
+    @PatchMapping("/sponsorship/contracts/{contractId}/activate")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','LEAGUE_ADMIN')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> activateContract(@PathVariable UUID contractId) {
+        return ResponseEntity.ok(ApiResponse.ok(service.activateSponsorshipContract(contractId)));
+    }
+
+    @PostMapping("/prizes/pools/{poolId}/payouts")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','LEAGUE_ADMIN')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> createPayout(
+            @PathVariable UUID poolId, @RequestBody Map<String, Object> body) {
+        return ResponseEntity.ok(ApiResponse.ok(service.createPrizePayout(
+                poolId,
+                UUID.fromString(String.valueOf(body.get("recipientId"))),
+                new BigDecimal(String.valueOf(body.get("amount"))))));
+    }
+
+    @PatchMapping("/prizes/payouts/{payoutId}/approve")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','LEAGUE_ADMIN')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> approvePayout(
+            @PathVariable UUID payoutId, @RequestBody Map<String, String> body) {
+        return ResponseEntity.ok(ApiResponse.ok(service.approvePrizePayout(payoutId, body.get("status"))));
+    }
 }

@@ -128,4 +128,81 @@ public class SportsOpsController {
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> listClearances(@PathVariable UUID athleteId) {
         return ResponseEntity.ok(ApiResponse.ok(service.listAthleteClearances(athleteId)));
     }
+
+    @PutMapping("/tactics/strategies/{strategyId}")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','COACH')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> updateStrategy(
+            @PathVariable UUID strategyId, @RequestBody Map<String, String> body) {
+        return ResponseEntity.ok(ApiResponse.ok(service.updateStrategy(
+                strategyId, body.get("title"), body.get("instructions"), body.get("positionsJson"), body.get("setPiecesJson"))));
+    }
+
+    @DeleteMapping("/tactics/strategies/{strategyId}")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','COACH')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> deleteStrategy(@PathVariable UUID strategyId) {
+        service.deleteStrategy(strategyId);
+        return ResponseEntity.ok(ApiResponse.ok(Map.of("deleted", true)));
+    }
+
+    @PostMapping("/tactics/strategies/{strategyId}/share")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','COACH')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> shareStrategy(
+            @PathVariable UUID strategyId, @RequestBody Map<String, String> body) {
+        return ResponseEntity.ok(ApiResponse.ok(service.shareStrategy(strategyId, UUID.fromString(body.get("targetUserId")))));
+    }
+
+    @GetMapping("/tactics/strategies/shared-with-me")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> sharedWithMe() {
+        return ResponseEntity.ok(ApiResponse.ok(service.listStrategiesSharedWithMe()));
+    }
+
+    @DeleteMapping("/referees/availability/{slotId}")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','REFEREE')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> deleteAvailability(@PathVariable UUID slotId) {
+        service.deleteRefereeAvailability(slotId);
+        return ResponseEntity.ok(ApiResponse.ok(Map.of("deleted", true)));
+    }
+
+    @PostMapping("/referees/assignments/{assignmentId}/rate")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','LEAGUE_ADMIN')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> rateAssignment(
+            @PathVariable UUID assignmentId, @RequestBody Map<String, Object> body) {
+        return ResponseEntity.ok(ApiResponse.ok(service.rateRefereeAssignment(
+                assignmentId, Integer.parseInt(String.valueOf(body.get("rating"))),
+                body.get("comments") != null ? String.valueOf(body.get("comments")) : null)));
+    }
+
+    @GetMapping("/referees/payments/me")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','REFEREE')")
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> myRefereePayments() {
+        return ResponseEntity.ok(ApiResponse.ok(service.listMyRefereePayments()));
+    }
+
+    @PostMapping("/academy/age-groups")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','CLUB_ADMIN')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> createAgeGroup(@RequestBody Map<String, Object> body) {
+        return ResponseEntity.ok(ApiResponse.ok(service.createAgeGroup(
+                UUID.fromString(String.valueOf(body.get("academyId"))),
+                String.valueOf(body.get("name")),
+                Integer.parseInt(String.valueOf(body.get("minAge"))),
+                Integer.parseInt(String.valueOf(body.get("maxAge"))))));
+    }
+
+    @PatchMapping("/academy/development-plans/{planId}/progress")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','CLUB_ADMIN','COACH')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> updateDevProgress(
+            @PathVariable UUID planId, @RequestBody Map<String, Object> body) {
+        return ResponseEntity.ok(ApiResponse.ok(service.updateDevelopmentProgress(
+                planId, Integer.parseInt(String.valueOf(body.get("progressPct"))),
+                body.get("status") != null ? String.valueOf(body.get("status")) : null)));
+    }
+
+    @PatchMapping("/medical/rehab-plans/{planId}/progress")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','CLUB_ADMIN')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> updateRehabProgress(
+            @PathVariable UUID planId, @RequestBody Map<String, Object> body) {
+        return ResponseEntity.ok(ApiResponse.ok(service.updateRehabProgress(
+                planId, Integer.parseInt(String.valueOf(body.get("recoveryProgressPct"))))));
+    }
 }

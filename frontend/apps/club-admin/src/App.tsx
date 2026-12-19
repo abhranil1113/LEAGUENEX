@@ -2,7 +2,10 @@ import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ArrowLeftRight, Bell, FolderLock, LayoutDashboard, Search, Shield, User, Users } from 'lucide-react';
 import {
+  AcademyOpsPage,
   AuthProvider,
+  TransferMarketPage,
+  VenueBookingPage,
   TrainingAttendancePage,
   FileVaultPage,
   ForgotPasswordPage,
@@ -106,6 +109,9 @@ export function App() {
           <Route path="/athletes" element={<PortalFrame><AthletesAndRegistrationsPage /></PortalFrame>} />
           <Route path="/transfers" element={<PortalFrame><ContractsAndTransfersPage /></PortalFrame>} />
           <Route path="/training-attendance" element={<PortalFrame><TrainingAttendancePage mode="CLUB_ADMIN" /></PortalFrame>} />
+          <Route path="/academy" element={<PortalFrame><AcademyOpsPage /></PortalFrame>} />
+          <Route path="/transfers/market" element={<PortalFrame><TransferMarketPage /></PortalFrame>} />
+          <Route path="/venues/book" element={<PortalFrame><VenueBookingPage /></PortalFrame>} />
           <Route path="/files" element={<PortalFrame><FileVaultPage defaultOwnerType="CLUB" /></PortalFrame>} />
 
           <Route path="*" element={<Navigate to="/" replace />} />
