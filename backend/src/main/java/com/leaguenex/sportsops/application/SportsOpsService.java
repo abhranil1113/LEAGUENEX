@@ -59,7 +59,13 @@ public class SportsOpsService {
 
     @Transactional(readOnly = true)
     public List<Map<String, Object>> listStrategies() {
-        return jdbcTemplate.queryForList("SELECT * FROM tactical_strategies ORDER BY updated_at DESC LIMIT 50");
+        if (scopedAccessService.isSuperAdmin()) {
+            return jdbcTemplate.queryForList("SELECT * FROM tactical_strategies ORDER BY updated_at DESC LIMIT 50");
+        }
+        String uid = currentUserId().toString();
+        return jdbcTemplate.queryForList(
+                "SELECT * FROM tactical_strategies WHERE created_by = ? OR shared_with_users @> to_jsonb(?::text) ORDER BY updated_at DESC LIMIT 50",
+                currentUserId(), uid);
     }
 
     // ==================== 2. REFEREE AVAILABILITY & ASSIGNMENT ====================

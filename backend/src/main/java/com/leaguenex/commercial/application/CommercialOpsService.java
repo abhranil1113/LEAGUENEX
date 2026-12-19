@@ -174,6 +174,10 @@ public class CommercialOpsService {
 
     @Transactional(readOnly = true)
     public List<Map<String, Object>> listSponsorshipContracts(UUID leagueId) {
+        if (!scopedAccessService.isSuperAdmin()
+                && (!scopedAccessService.hasRole("LEAGUE_ADMIN") || !scopedAccessService.authorizedLeagueIds().contains(leagueId))) {
+            throw new ForbiddenException("Unauthorized to view sponsorship contracts for this league");
+        }
         return jdbcTemplate.queryForList("SELECT * FROM sponsorship_contracts_v2 WHERE league_id = ? ORDER BY created_at DESC", leagueId);
     }
 
