@@ -251,20 +251,84 @@ public class ReportBuilderService {
         if (expression == null || expression.isBlank() || expression.length() > 120) {
             throw new BadRequestException("Invalid formula expression");
         }
-        // Safe binary arithmetic evaluator: <fieldA> <op> <fieldB>
-        String[] tokens = expression.trim().split("\\s+");
-        if (tokens.length != 3) {
-            throw new BadRequestException("Formula must follow '<fieldA> <+|-|*|/> <fieldB>'");
+        return new FormulaParser(expression, row).parse();
+    }
+
+    private final class FormulaParser {
+        private final String src;
+        private final Map<String, Object> row;
+        private int pos = 0;
+
+        FormulaParser(String src, Map<String, Object> row) {
+            this.src = src;
+            this.row = row;
         }
-        double a = toDouble(row.get(tokens[0]));
-        double b = toDouble(row.get(tokens[2]));
-        return switch (tokens[1]) {
-            case "+" -> a + b;
-            case "-" -> a - b;
-            case "*" -> a * b;
-            case "/" -> b == 0.0 ? 0.0 : a / b;
-            default -> throw new BadRequestException("Unsupported operator: " + tokens[1]);
-        };
+
+        double parse() {
+            double val = parseExpression();
+            skipWhitespace();
+            if (pos < src.length()) {
+                throw new BadRequestException("Unexpected character in formula at position " + pos);
+            }
+            return val;
+        }
+
+        private double parseExpression() {
+            double left = parseTerm();
+            while (true) {
+                skipWhitespace();
+                if (match('+')) left += parseTerm();
+                else if (match('-')) left -= parseTerm();
+                else return left;
+            }
+        }
+
+        private double parseTerm() {
+            double left = parseFactor();
+            while (true) {
+                skipWhitespace();
+                if (match('*')) left *= parseFactor();
+                else if (match('/')) {
+                    double right = parseFactor();
+                    left = (right == 0.0) ? 0.0 : left / right;
+                } else return left;
+            }
+        }
+
+        private double parseFactor() {
+            skipWhitespace();
+            if (match('(')) {
+                double val = parseExpression();
+                skipWhitespace();
+                if (!match(')')) throw new BadRequestException("Missing closing parenthesis in formula");
+                return val;
+            }
+            int start = pos;
+            while (pos < src.length() && (Character.isLetterOrDigit(src.charAt(pos)) || src.charAt(pos) == '_' || src.charAt(pos) == '.')) {
+                pos++;
+            }
+            if (start == pos) {
+                throw new BadRequestException("Expected number or field name in formula at position " + pos);
+            }
+            String token = src.substring(start, pos);
+            try {
+                return Double.parseDouble(token);
+            } catch (NumberFormatException ignored) {
+                return toDouble(row != null ? row.get(token) : null);
+            }
+        }
+
+        private void skipWhitespace() {
+            while (pos < src.length() && Character.isWhitespace(src.charAt(pos))) pos++;
+        }
+
+        private boolean match(char c) {
+            if (pos < src.length() && src.charAt(pos) == c) {
+                pos++;
+                return true;
+            }
+            return false;
+        }
     }
 
     private double toDouble(Object val) {
