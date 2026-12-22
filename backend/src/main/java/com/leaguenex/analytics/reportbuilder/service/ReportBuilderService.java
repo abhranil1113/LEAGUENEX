@@ -126,6 +126,55 @@ public class ReportBuilderService {
     }
 
     @Transactional
+    public Map<String, Object> updateReport(Authentication auth, UUID reportId, Map<String, Object> body) {
+        Map<String, Object> existing = getReport(auth, reportId);
+        UUID userId = scopedAccessService.currentUserId(auth);
+        if (!scopedAccessService.isSuperAdmin(userId) && !userId.equals(existing.get("created_by"))) {
+            throw new com.leaguenex.common.exception.ForbiddenException("Only the report owner or SUPER_ADMIN can update");
+        }
+        String name = body.get("name") != null ? String.valueOf(body.get("name")).trim() : String.valueOf(existing.get("name"));
+        String datasetId = body.get("datasetId") != null ? String.valueOf(body.get("datasetId")).trim().toUpperCase() : String.valueOf(existing.get("dataset_id"));
+        if (name.isEmpty() || !DATASETS.containsKey(datasetId)) {
+            throw new BadRequestException("Valid report name and supported datasetId are required");
+        }
+        String chartType = body.get("chartType") != null ? String.valueOf(body.get("chartType")).toUpperCase() : String.valueOf(existing.get("chart_type"));
+        String visibility = body.get("visibility") != null ? String.valueOf(body.get("visibility")).toUpperCase() : String.valueOf(existing.get("visibility"));
+        jdbcTemplate.update(
+                """
+                UPDATE custom_reports
+                SET name = ?, description = COALESCE(?, description), dataset_id = ?,
+                    dimensions_json = ?::jsonb, metrics_json = ?::jsonb, filters_json = ?::jsonb,
+                    sorting_json = ?::jsonb, calculated_fields_json = ?::jsonb,
+                    chart_type = ?, visibility = ?, updated_at = now()
+                WHERE id = ?
+                """,
+                name, body.get("description"), datasetId,
+                toJson(body.getOrDefault("dimensions", List.of())),
+                toJson(body.getOrDefault("metrics", List.of())),
+                toJson(body.getOrDefault("filters", List.of())),
+                toJson(body.getOrDefault("sorting", List.of())),
+                toJson(body.getOrDefault("calculatedFields", List.of())),
+                chartType, visibility, reportId);
+        return getReport(auth, reportId);
+    }
+
+    @Transactional
+    public Map<String, Object> duplicateReport(Authentication auth, UUID reportId) {
+        Map<String, Object> existing = getReport(auth, reportId);
+        UUID userId = scopedAccessService.currentUserId(auth);
+        UUID newId = UUID.randomUUID();
+        jdbcTemplate.update(
+                """
+                INSERT INTO custom_reports
+                (id, name, description, dataset_id, dimensions_json, metrics_json, filters_json, sorting_json, calculated_fields_json, chart_type, visibility, created_by)
+                SELECT ?, name || ' (Copy)', description, dataset_id, dimensions_json, metrics_json, filters_json, sorting_json, calculated_fields_json, chart_type, 'PRIVATE', ?
+                FROM custom_reports WHERE id = ?
+                """,
+                newId, userId, reportId);
+        return getReport(auth, newId);
+    }
+
+    @Transactional
     public void deleteReport(Authentication auth, UUID reportId) {
         Map<String, Object> report = getReport(auth, reportId);
         UUID userId = scopedAccessService.currentUserId(auth);

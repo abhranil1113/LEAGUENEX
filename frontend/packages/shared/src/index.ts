@@ -14,6 +14,7 @@ export * from './pages/SharedDomainPanels';
 export * from './pages/PlatformHubPage';
 export * from './pages/SchedulerAutomationPage';
 export * from './pages/IntelligenceSuitePage';
+export * from './pages/ReportBuilderPage';
 export * from './pages/LiveScorecardPage';
 export * from './pages/TeamCommunicationPage';
 export * from './pages/PerformancePointsPage';

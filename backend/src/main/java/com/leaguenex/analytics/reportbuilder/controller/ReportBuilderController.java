@@ -48,6 +48,20 @@ public class ReportBuilderController {
         return ApiResponse.ok(service.getReport(auth, reportId));
     }
 
+    @PutMapping("/reports/{reportId}")
+    @PreAuthorize("hasAuthority('ANALYTICS_READ') or hasRole('SUPER_ADMIN') or hasRole('LEAGUE_ADMIN')")
+    public ApiResponse<Map<String, Object>> updateReport(
+            Authentication auth, @PathVariable UUID reportId, @RequestBody Map<String, Object> body) {
+        return ApiResponse.ok(service.updateReport(auth, reportId, body));
+    }
+
+    @PostMapping("/reports/{reportId}/duplicate")
+    @PreAuthorize("hasAuthority('ANALYTICS_READ') or hasRole('SUPER_ADMIN') or hasRole('LEAGUE_ADMIN')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> duplicateReport(
+            Authentication auth, @PathVariable UUID reportId) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(service.duplicateReport(auth, reportId)));
+    }
+
     @DeleteMapping("/reports/{reportId}")
     @PreAuthorize("hasAuthority('ANALYTICS_READ') or hasRole('SUPER_ADMIN') or hasRole('LEAGUE_ADMIN')")
     public ApiResponse<Void> deleteReport(Authentication auth, @PathVariable UUID reportId) {

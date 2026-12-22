@@ -16,6 +16,10 @@ export function createReportBuilderApi(http: AxiosInstance) {
     }) => unwrap<Record<string, unknown>>(http.post('/api/v1/analytics/reports', body)),
     listReports: () =>
       unwrap<Array<Record<string, unknown>>>(http.get('/api/v1/analytics/reports')),
+    updateReport: (reportId: string, body: Record<string, unknown>) =>
+      unwrap<Record<string, unknown>>(http.put(`/api/v1/analytics/reports/${reportId}`, body)),
+    duplicateReport: (reportId: string) =>
+      unwrap<Record<string, unknown>>(http.post(`/api/v1/analytics/reports/${reportId}/duplicate`)),
     deleteReport: (reportId: string) =>
       unwrap<void>(http.delete(`/api/v1/analytics/reports/${reportId}`)),
     executeReport: (reportId: string, limit = 100) =>

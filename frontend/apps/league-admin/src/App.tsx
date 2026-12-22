@@ -7,6 +7,7 @@ import {
   SponsorshipContractsPage,
   ForgotPasswordPage,
   IntelligenceSuitePage,
+  ReportBuilderPage,
   LiveScorecardPage,
   LoginPage,
   PerformancePointsPage,
@@ -49,6 +50,7 @@ const NAV_GROUPS: NavGroup[] = [
       { to: '/notifications', label: 'Notifications', icon: <Bell size={17} /> },
       { to: '/scheduler', label: 'Schedule & Reminders', icon: <Bell size={17} /> },
       { to: '/intelligence', label: 'Intelligence Suite', icon: <Bell size={17} /> },
+      { to: '/bi-reports', label: 'BI & Report Builder', icon: <Bell size={17} /> },
       { to: '/live-scorecard', label: 'Live Scorecard', icon: <Bell size={17} /> },
       { to: '/communication', label: 'Announcements & Chat', icon: <Bell size={17} /> },
       { to: '/performance-points', label: 'Performance Points', icon: <Bell size={17} /> },
@@ -102,6 +104,7 @@ export function App() {
           <Route path="/notifications" element={<PortalFrame><NotificationsPage /></PortalFrame>} />
           <Route path="/scheduler" element={<PortalFrame><SchedulerAutomationPage /></PortalFrame>} />
           <Route path="/intelligence" element={<PortalFrame><IntelligenceSuitePage /></PortalFrame>} />
+          <Route path="/bi-reports" element={<PortalFrame><ReportBuilderPage /></PortalFrame>} />
           <Route path="/live-scorecard" element={<PortalFrame><LiveScorecardPage /></PortalFrame>} />
           <Route path="/communication" element={<PortalFrame><TeamCommunicationPage /></PortalFrame>} />
           <Route path="/performance-points" element={<PortalFrame><PerformancePointsPage /></PortalFrame>} />
