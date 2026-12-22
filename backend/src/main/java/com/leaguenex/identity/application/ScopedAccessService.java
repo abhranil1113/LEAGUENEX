@@ -1,5 +1,6 @@
 package com.leaguenex.identity.application;
 
+import com.leaguenex.common.exception.ResourceNotFoundException;
 import com.leaguenex.common.exception.UnauthorizedOperationException;
 import java.util.HashSet;
 import java.util.List;
@@ -20,7 +21,14 @@ public class ScopedAccessService {
     }
 
     public UUID currentUserId(Authentication auth) {
-        return UUID.fromString(auth.getName());
+        if (auth == null || !auth.isAuthenticated() || "anonymousUser".equals(auth.getName())) {
+            throw new UnauthorizedOperationException("Authentication required");
+        }
+        try {
+            return UUID.fromString(auth.getName());
+        } catch (IllegalArgumentException ex) {
+            throw new UnauthorizedOperationException("Invalid authenticated user identifier");
+        }
     }
 
     public boolean isSuperAdmin(UUID userId) {
@@ -29,7 +37,10 @@ public class ScopedAccessService {
                 SELECT COUNT(*)
                 FROM user_role_assignments ura
                 JOIN roles r ON r.id = ura.role_id
+                JOIN users u ON u.id = ura.user_id
                 WHERE ura.user_id = ?
+                  AND u.status = 'ACTIVE'
+                  AND u.deleted_at IS NULL
                   AND r.code = 'SUPER_ADMIN'
                   AND ura.organization_id IS NULL
                   AND ura.league_id IS NULL
@@ -217,15 +228,36 @@ public class ScopedAccessService {
         if (auth == null || !auth.isAuthenticated() || "anonymousUser".equals(auth.getName())) {
             return false;
         }
-        return auth.getAuthorities().stream()
-                .anyMatch(a -> ("ROLE_" + roleCode).equals(a.getAuthority()) || roleCode.equals(a.getAuthority()));
+        UUID userId = currentUserId(auth);
+        Integer count = jdbcTemplate.queryForObject(
+                """
+                SELECT COUNT(*)
+                FROM user_role_assignments ura
+                JOIN roles r ON r.id = ura.role_id
+                JOIN users u ON u.id = ura.user_id
+                WHERE ura.user_id = ?
+                  AND u.status = 'ACTIVE'
+                  AND u.deleted_at IS NULL
+                  AND r.code = ?
+                  AND (ura.expires_at IS NULL OR ura.expires_at > now())
+                """,
+                Integer.class,
+                userId, roleCode
+        );
+        return count != null && count > 0;
     }
 
     public void requireClubAccess(UUID clubId) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        UUID orgId = jdbcTemplate.queryForObject(
+        if (auth == null || !auth.isAuthenticated() || "anonymousUser".equals(auth.getName())) {
+            throw new UnauthorizedOperationException("Authentication required");
+        }
+        List<UUID> orgIds = jdbcTemplate.queryForList(
                 "SELECT organization_id FROM clubs WHERE id = ?", UUID.class, clubId);
-        requireClubAccess(auth, clubId, orgId);
+        if (orgIds.isEmpty()) {
+            throw new ResourceNotFoundException("Club not found");
+        }
+        requireClubAccess(auth, clubId, orgIds.get(0));
     }
 
     public void requireLeagueOrSuperAdmin() {
@@ -236,6 +268,9 @@ public class ScopedAccessService {
 
     public Set<UUID> authorizedLeagueIds() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated() || "anonymousUser".equals(auth.getName())) {
+            return Set.of();
+        }
         UUID userId = currentUserId(auth);
         List<UUID> ids = jdbcTemplate.queryForList(
                 """
@@ -245,9 +280,19 @@ public class ScopedAccessService {
                 SELECT ura.league_id FROM user_role_assignments ura
                 WHERE ura.user_id = ? AND ura.league_id IS NOT NULL
                   AND (ura.expires_at IS NULL OR ura.expires_at > now())
+                UNION
+                SELECT l.id FROM leagues l
+                WHERE l.organization_id IN (
+                    SELECT om.organization_id FROM organization_memberships om
+                    WHERE om.user_id = ? AND om.membership_status = 'ACTIVE'
+                    UNION
+                    SELECT ura.organization_id FROM user_role_assignments ura
+                    WHERE ura.user_id = ? AND ura.organization_id IS NOT NULL
+                      AND (ura.expires_at IS NULL OR ura.expires_at > now())
+                )
                 """,
                 UUID.class,
-                userId, userId
+                userId, userId, userId, userId
         );
         return new HashSet<>(ids);
     }
