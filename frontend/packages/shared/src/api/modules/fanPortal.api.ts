@@ -51,7 +51,7 @@ export function createFanPortalApi(http: AxiosInstance) {
       unwrap<Record<string, unknown>>(http.get(`/api/v1/fan-portal/public/polls/${pollId}`)),
 
     votePoll: (pollId: string, body: { optionId: string; questionId?: string }) =>
-      unwrap<Record<string, unknown>>(http.post(`/api/v1/fan-portal/polls/${pollId}/vote`, body)),
+      unwrap<Record<string, unknown>>(http.post(`/api/v1/fan-portal/polls/${pollId}/vote`, [body])),
 
     getPublicPollResults: (pollId: string) =>
       unwrap<Record<string, unknown>>(http.get(`/api/v1/fan-portal/public/polls/${pollId}/results`)),

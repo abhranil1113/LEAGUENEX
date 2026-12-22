@@ -292,7 +292,12 @@ public class TicketingRazorpayService {
                 String currency = extractNested(body, "payload", "payment", "entity", "currency");
                 String amountStr = extractNested(body, "payload", "payment", "entity", "amount");
                 if (orderId != null && amountStr != null) {
-                    List<Map<String, Object>> payRows = jdbcTemplate.queryForList(
+                    if ("PENDING_PAYMENT".equals(row.get("booking_status"))) {
+            jdbcTemplate.update("UPDATE ticket_bookings SET booking_status = 'CANCELLED', updated_at = NOW() WHERE id = ?", bookingId);
+            jdbcTemplate.update("DELETE FROM ticket_booking_seats WHERE booking_id = ?", bookingId);
+            return Map.of("bookingId", bookingId, "bookingStatus", "CANCELLED");
+        }
+        List<Map<String, Object>> payRows = jdbcTemplate.queryForList(
                             "SELECT booking_id, amount, currency FROM razorpay_payments WHERE razorpay_order_id = ?", orderId);
                     if (!payRows.isEmpty()) {
                         long expectedPaise = ((BigDecimal) payRows.get(0).get("amount")).multiply(BigDecimal.valueOf(100)).longValueExact();
@@ -313,6 +318,7 @@ public class TicketingRazorpayService {
                 String paymentId = extractNested(body, "payload", "refund", "entity", "payment_id");
                 if (paymentId != null) {
                     jdbcTemplate.update("UPDATE razorpay_payments SET payment_status = 'REFUNDED', updated_at = NOW() WHERE razorpay_payment_id = ?", paymentId);
+                    jdbcTemplate.update("UPDATE ticket_bookings SET booking_status = 'REFUNDED', updated_at = NOW() WHERE id = (SELECT booking_id FROM razorpay_payments WHERE razorpay_payment_id = ?)", paymentId);
                 }
             }
             return Map.of("received", true, "event", event);
@@ -371,6 +377,11 @@ public class TicketingRazorpayService {
         Map<String, Object> row = rows.get(0);
         if (!userId.equals(row.get("user_id")) && !scopedAccessService.isSuperAdmin()) {
             throw new ForbiddenException("Cannot cancel another user's booking");
+        }
+        if ("PENDING_PAYMENT".equals(row.get("booking_status"))) {
+            jdbcTemplate.update("UPDATE ticket_bookings SET booking_status = 'CANCELLED', updated_at = NOW() WHERE id = ?", bookingId);
+            jdbcTemplate.update("DELETE FROM ticket_booking_seats WHERE booking_id = ?", bookingId);
+            return Map.of("bookingId", bookingId, "bookingStatus", "CANCELLED");
         }
         List<Map<String, Object>> payRows = jdbcTemplate.queryForList(
                 "SELECT razorpay_payment_id, amount, payment_status, refund_id FROM razorpay_payments WHERE booking_id = ?",

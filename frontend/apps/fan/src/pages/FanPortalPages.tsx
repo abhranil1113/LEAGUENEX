@@ -91,9 +91,9 @@ export function FanDashboardPage() {
     if (user) {
       api.fanPortal.getDashboard().then(setData).catch(() => {});
     }
-    api.fanPortal.listPublicMatches({ size: 5 }).then((r: any) => setPublicMatches((r.content as any[]) || [])).catch(() => {});
-    api.fanPortal.listPublicPolls({ status: 'OPEN', size: 5 }).then((r: any) => setPublicPolls((r.content as any[]) || [])).catch(() => {});
-    api.fanPortal.listPublicAnnouncements({ size: 5 }).then((r: any) => setAnnouncements((r.content as any[]) || [])).catch(() => {});
+    api.fanPortal.listPublicMatches({ size: 5 }).then((r: any) => setPublicMatches(Array.isArray(r) ? r : r?.content || [])).catch(() => {});
+    api.fanPortal.listPublicPolls({ status: 'OPEN', size: 5 }).then((r: any) => setPublicPolls(Array.isArray(r) ? r : r?.content || [])).catch(() => {});
+    api.fanPortal.listPublicAnnouncements({ size: 5 }).then((r: any) => setAnnouncements(Array.isArray(r) ? r : r?.content || [])).catch(() => {});
   }, [user]);
 
   const follows = (data?.follows as any[]) || [];
@@ -151,7 +151,7 @@ export function FanMatchCentrePage() {
 
   const load = () => {
     api.fanPortal.listPublicMatches({ status: statusFilter || undefined, size: 20 })
-      .then((r: any) => setMatches((r.content as any[]) || []))
+      .then((r: any) => setMatches(Array.isArray(r) ? r : r?.content || []))
       .catch(() => {});
   };
 
@@ -205,7 +205,7 @@ export function FanPollsPage() {
   const [msg, setMsg] = useState<string | null>(null);
 
   const load = () => {
-    api.fanPortal.listPublicPolls({ size: 20 }).then((r: any) => setPolls((r.content as any[]) || [])).catch(() => {});
+    api.fanPortal.listPublicPolls({ size: 20 }).then((r: any) => setPolls(Array.isArray(r) ? r : r?.content || [])).catch(() => {});
   };
 
   useEffect(() => { load(); }, []);
@@ -243,21 +243,21 @@ export function FanPollsPage() {
 
       {selectedPoll && (
         <div style={{ padding: 16, background: '#fff', borderRadius: 10, border: '1px solid #d1d5db' }}>
-          <h3 style={{ marginTop: 0 }}>{selectedPoll.title}</h3>
-          <p style={{ color: '#4b5563' }}>{selectedPoll.description}</p>
+          <h3 style={{ marginTop: 0 }}>{selectedPoll.poll?.title || selectedPoll.title}</h3>
+          <p style={{ color: '#4b5563' }}>{selectedPoll.poll?.description || selectedPoll.description}</p>
           {((selectedPoll.questions as any[]) || []).map((q) => (
             <div key={q.id} style={{ marginBottom: 14 }}>
-              <div style={{ fontWeight: 600, marginBottom: 6 }}>{q.prompt}</div>
+              <div style={{ fontWeight: 600, marginBottom: 6 }}>{q.question_text || q.prompt}</div>
               <div style={{ display: 'grid', gap: 6 }}>
                 {((q.options as any[]) || []).map((o) => (
                   <button
                     key={o.id}
                     disabled={!user}
-                    onClick={() => vote(selectedPoll.id, o.id, q.id)}
+                    onClick={() => vote(selectedPoll.poll?.id || selectedPoll.id, o.id, q.id)}
                     style={{ textAlign: 'left', padding: '8px 12px', borderRadius: 6, border: '1px solid #d1d5db', background: '#f9fafb', cursor: user ? 'pointer' : 'not-allowed', display: 'flex', justifyContent: 'space-between' }}
                   >
-                    <span>{o.label}</span>
-                    <strong>{o.voteCount ?? 0} votes</strong>
+                    <span>{o.option_text || o.label}</span>
+                    <strong>{o.vote_count ?? o.voteCount ?? 0} votes</strong>
                   </button>
                 ))}
               </div>
@@ -284,7 +284,7 @@ export function FanDirectoryPage() {
         : tab === 'teams'
         ? api.fanPortal.listPublicTeams({ size: 25 })
         : api.fanPortal.listPublicAthletes({ size: 25 });
-    req.then((r: any) => setItems((r.content as any[]) || [])).catch(() => setItems([]));
+    req.then((r: any) => setItems(Array.isArray(r) ? r : r?.content || [])).catch(() => setItems([]));
   }, [tab]);
 
   const follow = async (id: string) => {
