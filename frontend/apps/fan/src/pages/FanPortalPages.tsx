@@ -215,7 +215,7 @@ export function FanPollsPage() {
     api.fanPortal.getPublicPoll(pollId).then(setSelectedPoll).catch(() => {});
   };
 
-  const vote = async (pollId: string, optionId: string, questionId?: string) => {
+  const vote = async (pollId: string, optionId: string, questionId: string) => {
     setMsg(null);
     try {
       await api.fanPortal.votePoll(pollId, { optionId, questionId });

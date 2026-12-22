@@ -1,9 +1,13 @@
 package com.leaguenex.identity.application;
 
 import com.leaguenex.common.exception.UnauthorizedOperationException;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -198,5 +202,53 @@ public class ScopedAccessService {
         if (authorizedCount == null || authorizedCount == 0) {
             throw new UnauthorizedOperationException("Access denied to athlete record");
         }
+    }
+
+    public boolean isSuperAdmin() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated() || "anonymousUser".equals(auth.getName())) {
+            return false;
+        }
+        return isSuperAdmin(currentUserId(auth));
+    }
+
+    public boolean hasRole(String roleCode) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated() || "anonymousUser".equals(auth.getName())) {
+            return false;
+        }
+        return auth.getAuthorities().stream()
+                .anyMatch(a -> ("ROLE_" + roleCode).equals(a.getAuthority()) || roleCode.equals(a.getAuthority()));
+    }
+
+    public void requireClubAccess(UUID clubId) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        UUID orgId = jdbcTemplate.queryForObject(
+                "SELECT organization_id FROM clubs WHERE id = ?", UUID.class, clubId);
+        requireClubAccess(auth, clubId, orgId);
+    }
+
+    public void requireLeagueOrSuperAdmin() {
+        if (!isSuperAdmin() && !hasRole("LEAGUE_ADMIN")) {
+            throw new UnauthorizedOperationException("Only SUPER_ADMIN or LEAGUE_ADMIN is authorized");
+        }
+    }
+
+    public Set<UUID> authorizedLeagueIds() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        UUID userId = currentUserId(auth);
+        List<UUID> ids = jdbcTemplate.queryForList(
+                """
+                SELECT league_id FROM league_memberships
+                WHERE user_id = ? AND status = 'ACTIVE'
+                UNION
+                SELECT ura.league_id FROM user_role_assignments ura
+                WHERE ura.user_id = ? AND ura.league_id IS NOT NULL
+                  AND (ura.expires_at IS NULL OR ura.expires_at > now())
+                """,
+                UUID.class,
+                userId, userId
+        );
+        return new HashSet<>(ids);
     }
 }

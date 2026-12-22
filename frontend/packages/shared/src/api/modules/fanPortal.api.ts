@@ -44,13 +44,13 @@ export function createFanPortalApi(http: AxiosInstance) {
       if (params?.page !== undefined) qs.set('page', String(params.page));
       if (params?.size !== undefined) qs.set('size', String(params.size));
       const q = qs.toString();
-      return unwrap<Record<string, unknown>>(http.get(`/api/v1/fan-portal/public/polls${q ? `?${q}` : ''}`));
+      return unwrap<Array<Record<string, unknown>> | Record<string, unknown>>(http.get(`/api/v1/fan-portal/public/polls${q ? `?${q}` : ''}`));
     },
 
     getPublicPoll: (pollId: string) =>
       unwrap<Record<string, unknown>>(http.get(`/api/v1/fan-portal/public/polls/${pollId}`)),
 
-    votePoll: (pollId: string, body: { optionId: string; questionId?: string }) =>
+    votePoll: (pollId: string, body: { optionId: string; questionId: string }) =>
       unwrap<Record<string, unknown>>(http.post(`/api/v1/fan-portal/polls/${pollId}/vote`, [body])),
 
     getPublicPollResults: (pollId: string) =>
@@ -118,7 +118,7 @@ export function createFanPortalApi(http: AxiosInstance) {
       status?: string;
       opensAt?: string;
       closesAt?: string;
-      questions?: Array<{ prompt: string; options: string[] }>;
+      questions?: Array<{ questionText?: string; prompt?: string; questionType?: string; options: string[] }>;
       options?: string[];
     }) => unwrap<Record<string, unknown>>(http.post('/api/v1/admin/fan-polls', body)),
 
@@ -152,7 +152,7 @@ export function createFanPortalApi(http: AxiosInstance) {
     adminGetFanDetail: (fanUserId: string) =>
       unwrap<Record<string, unknown>>(http.get(`/api/v1/admin/fans/${fanUserId}`)),
 
-    adminUpdateFanStatus: (fanUserId: string, body: { status: 'ACTIVE' | 'SUSPENDED' | 'DEACTIVATED'; reason?: string }) =>
+    adminUpdateFanStatus: (fanUserId: string, body: { status: 'ACTIVE' | 'SUSPENDED' | 'INACTIVE' | 'DEACTIVATED'; reason?: string }) =>
       unwrap<Record<string, unknown>>(http.patch(`/api/v1/admin/fans/${fanUserId}/status`, body)),
 
     adminListFanAuditLogs: (limit?: number) =>
