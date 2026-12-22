@@ -89,6 +89,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/fan-portal/auth/register", "/api/v1/fan-portal/auth/verify-email").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/fan-portal/public/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/ticketing/razorpay/webhook").permitAll()
+                        .requestMatchers("/actuator/**").hasRole("SUPER_ADMIN")
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)

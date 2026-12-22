@@ -144,7 +144,7 @@ leaguenex:
   qr:
     enabled: ${QR_ENABLED:true}
     issuer: ${QR_ISSUER:LEAGUENEX}
-    token-secret: ${QR_TOKEN_SECRET:change-me-in-env}
+    token-secret: ${QR_TOKEN_SECRET}
     token-expiry-days: ${QR_TOKEN_EXPIRY_DAYS:365}
     public-base-url: ${QR_PUBLIC_BASE_URL:http://localhost:5177/athlete/verify}
     token-length: ${QR_TOKEN_LENGTH:32}
