@@ -81,7 +81,7 @@ leaguenex:
       access-token-expiration-ms: ${JWT_ACCESS_TOKEN_EXPIRATION:900000}
       refresh-token-expiration-ms: ${JWT_REFRESH_TOKEN_EXPIRATION:604800000}
   cors:
-    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:5174,http://localhost:5175,http://localhost:5176,http://localhost:5177,http://localhost:5178}
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:5174,http://localhost:5175,http://localhost:5176,http://localhost:5177,http://localhost:5178,http://localhost:5179}
   redis:
     enabled: ${REDIS_ENABLED:false}
     key-prefix: ${REDIS_KEY_PREFIX:leaguenex:}
@@ -159,27 +159,6 @@ leaguenex:
       host: ${CLAMAV_HOST:localhost}
       port: ${CLAMAV_PORT:3310}
       timeout-ms: ${CLAMAV_TIMEOUT_MS:5000}
-
-springdoc:
-  api-docs:
-    path: /v3/api-docs
-  swagger-ui:
-    path: /swagger-ui.html
-    tags-sorter: alpha
-    operations-sorter: method
-
-management:
-  endpoints:
-    web:
-      exposure:
-        include: health,info,metrics,prometheus
-
-logging:
-  level:
-    com.leaguenex: ${LOG_LEVEL:INFO}
-    org.hibernate.SQL: ${SQL_LOG_LEVEL:WARN}
-
-leaguenex:
   polyglot:
     mongodb:
       enabled: ${MONGODB_ENABLED:false}
@@ -213,3 +192,22 @@ leaguenex:
       keyspace: ${CASSANDRA_KEYSPACE:leaguenex_chat}
       request-timeout-ms: ${CASSANDRA_REQUEST_TIMEOUT_MS:5000}
       pool-local-size: ${CASSANDRA_POOL_LOCAL_SIZE:4}
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: method
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+
+logging:
+  level:
+    com.leaguenex: ${LOG_LEVEL:INFO}
+    org.hibernate.SQL: ${SQL_LOG_LEVEL:WARN}

@@ -167,8 +167,9 @@ export function FanMatchCentrePage() {
         <h2 style={{ margin: 0 }}>Match Centre</h2>
         <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={{ padding: 8, borderRadius: 6, border: '1px solid #d1d5db' }}>
           <option value="">All Statuses</option>
-          <option value="LIVE">LIVE</option>
-          <option value="SCHEDULED">SCHEDULED</option>
+          <option value="IN_PROGRESS">LIVE / IN PROGRESS</option>
+          <option value="HALFTIME">HALFTIME</option>
+          <option value="NOT_STARTED">UPCOMING</option>
           <option value="COMPLETED">COMPLETED</option>
         </select>
       </div>

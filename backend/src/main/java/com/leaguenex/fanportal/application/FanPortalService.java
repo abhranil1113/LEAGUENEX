@@ -117,7 +117,7 @@ public class FanPortalService {
     public void deactivateAccount(Authentication auth) {
         UUID userId = scopedAccessService.currentUserId(auth);
         jdbcTemplate.update("UPDATE fan_profiles SET account_status = 'INACTIVE', updated_at = now() WHERE user_id = ?", userId);
-        jdbcTemplate.update("UPDATE users SET status = 'INACTIVE', updated_at = now() WHERE id = ?", userId);
+        jdbcTemplate.update("UPDATE users SET status = 'DEACTIVATED', updated_at = now() WHERE id = ?", userId);
     }
 
     // ── Fan Dashboard & Following ───────────────────────────────────────────
@@ -180,7 +180,7 @@ public class FanPortalService {
                     "SELECT * FROM fan_poll_options WHERE question_id = ? ORDER BY sort_order ASC", q.get("id")));
         }
         boolean hasVoted = false;
-        if (auth != null) {
+        if (auth != null && auth.isAuthenticated() && !"anonymousUser".equals(auth.getName())) {
             UUID userId = scopedAccessService.currentUserId(auth);
             Long cnt = jdbcTemplate.queryForObject(
                     "SELECT COUNT(*) FROM fan_poll_question_votes WHERE poll_id = ? AND user_id = ?",

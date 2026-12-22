@@ -88,6 +88,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/athletes/qr/verify/**").permitAll()
                         .requestMatchers("/api/v1/fan-portal/auth/register", "/api/v1/fan-portal/auth/verify-email").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/fan-portal/public/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/ticketing/razorpay/webhook").permitAll()
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)

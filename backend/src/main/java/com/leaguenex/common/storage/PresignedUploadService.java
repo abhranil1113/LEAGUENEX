@@ -126,8 +126,8 @@ public class PresignedUploadService {
         UUID fileId = UUID.randomUUID();
         jdbcTemplate.update("""
                 INSERT INTO file_uploads
-                (id, owner_type, owner_id, original_filename, storage_key, mime_type, size_bytes, scan_status, uploaded_by, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, 'CLEAN', ?, NOW())
+                (id, owner_type, owner_id, original_filename, storage_key, mime_type, size_bytes, virus_scan_status, uploaded_by, uploaded_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, NOW())
                 """,
                 fileId,
                 session.get("owner_type"),
@@ -161,13 +161,13 @@ public class PresignedUploadService {
     @Transactional(readOnly = true)
     public Map<String, Object> getPresignedDownloadUrl(UUID fileId) {
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
-                "SELECT id, storage_key, scan_status, uploaded_by FROM file_uploads WHERE id = ?",
+                "SELECT id, storage_key, virus_scan_status, uploaded_by FROM file_uploads WHERE id = ?",
                 fileId);
         if (rows.isEmpty()) {
             throw new NotFoundException("File not found");
         }
         Map<String, Object> file = rows.get(0);
-        if (!"CLEAN".equals(file.get("scan_status"))) {
+        if (!"CLEAN".equals(file.get("virus_scan_status"))) {
             throw new ForbiddenException("File is not in CLEAN/READY state for download");
         }
         UUID userId = currentUserId();

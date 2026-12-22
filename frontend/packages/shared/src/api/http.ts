@@ -54,6 +54,7 @@ const PUBLIC_AUTH_PATHS = [
   '/api/v1/auth/forgot-password',
   '/api/v1/auth/reset-password',
   '/api/v1/lookups/',
+  '/api/v1/fan-portal/public/',
 ];
 
 function isPublicRequest(url?: string): boolean {

@@ -101,7 +101,7 @@ public class SupportTicketService {
                                    String priority, String portalName, String userRole) {
         List<UUID> superAdminIds = jdbcTemplate.queryForList("""
                 SELECT DISTINCT ur.user_id
-                FROM user_roles ur
+                FROM user_role_assignments ur
                 JOIN roles r ON r.id = ur.role_id
                 WHERE r.code = 'SUPER_ADMIN'
                 """, UUID.class);
