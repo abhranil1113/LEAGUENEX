@@ -171,7 +171,7 @@ public class SportsOpsService {
     public List<Map<String, Object>> listAthleteClearances(UUID athleteId) {
         if (scopedAccessService.hasRole("ATHLETE")) {
             Long own = jdbcTemplate.queryForObject(
-                    "SELECT COUNT(*) FROM athletes WHERE id = ? AND user_id = ?",
+                    "SELECT COUNT(*) FROM athlete_user_links WHERE athlete_id = ? AND user_id = ?",
                     Long.class, athleteId, currentUserId());
             if (own == null || own == 0) {
                 throw new ForbiddenException("Athletes can only view their own medical clearances");

@@ -42,7 +42,7 @@ public class AthleteHealthService {
         }
         if (scopedAccessService.hasRole("ATHLETE")) {
             Long own = jdbcTemplate.queryForObject(
-                    "SELECT COUNT(*) FROM athletes WHERE id = ? AND user_id = ?",
+                    "SELECT COUNT(*) FROM athlete_user_links WHERE athlete_id = ? AND user_id = ?",
                     Long.class, athleteId, currentUserId());
             if (own != null && own > 0) {
                 return;

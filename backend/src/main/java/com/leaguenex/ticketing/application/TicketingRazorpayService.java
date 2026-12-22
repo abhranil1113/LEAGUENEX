@@ -312,7 +312,7 @@ public class TicketingRazorpayService {
             } else if ("payment.failed".equals(event)) {
                 String orderId = extractNested(body, "payload", "payment", "entity", "order_id");
                 if (orderId != null) {
-                    jdbcTemplate.update("UPDATE razorpay_payments SET payment_status = 'FAILED', updated_at = NOW() WHERE razorpay_order_id = ?", orderId);
+                    jdbcTemplate.update("UPDATE razorpay_payments SET payment_status = 'FAILED', updated_at = NOW() WHERE razorpay_order_id = ? AND payment_status <> 'SUCCESS'", orderId);
                 }
             } else if ("refund.processed".equals(event)) {
                 String paymentId = extractNested(body, "payload", "refund", "entity", "payment_id");
@@ -334,8 +334,10 @@ public class TicketingRazorpayService {
                 "SELECT id FROM ticket_bookings WHERE booking_status = 'PENDING_PAYMENT' AND expires_at < NOW()",
                 UUID.class);
         for (UUID id : expiredIds) {
-            jdbcTemplate.update("UPDATE ticket_bookings SET booking_status = 'EXPIRED', updated_at = NOW() WHERE id = ?", id);
-            jdbcTemplate.update("DELETE FROM ticket_booking_seats WHERE booking_id = ?", id);
+            int updated = jdbcTemplate.update("UPDATE ticket_bookings SET booking_status = 'EXPIRED', updated_at = NOW() WHERE id = ? AND booking_status = 'PENDING_PAYMENT'", id);
+            if (updated > 0) {
+                jdbcTemplate.update("DELETE FROM ticket_booking_seats WHERE booking_id = ?", id);
+            }
         }
     }
 
@@ -416,16 +418,28 @@ public class TicketingRazorpayService {
     @Transactional(readOnly = true)
     public Map<String, Object> getOccupancyAndPaymentAnalytics(UUID matchId) {
         requireLeagueAdminOrSuperAdmin();
-        Map<String, Object> paymentStats = jdbcTemplate.queryForMap("""
-                SELECT
-                    COUNT(*) AS total_transactions,
-                    COUNT(*) FILTER (WHERE payment_status = 'SUCCESS') AS successful_payments,
-                    COUNT(*) FILTER (WHERE payment_status = 'FAILED') AS failed_payments,
-                    COUNT(*) FILTER (WHERE payment_status IN ('CREATED','PENDING','AUTHORIZED')) AS pending_payments,
-                    COUNT(*) FILTER (WHERE payment_status IN ('REFUND_PENDING','REFUNDED','PARTIALLY_REFUNDED')) AS refunds,
-                    COALESCE(SUM(amount) FILTER (WHERE payment_status = 'SUCCESS'), 0) AS total_revenue
-                FROM razorpay_payments
-                """);
+        Map<String, Object> paymentStats = matchId != null
+                ? jdbcTemplate.queryForMap("""
+                        SELECT
+                            COUNT(*) AS total_transactions,
+                            COUNT(*) FILTER (WHERE payment_status = 'SUCCESS') AS successful_payments,
+                            COUNT(*) FILTER (WHERE payment_status = 'FAILED') AS failed_payments,
+                            COUNT(*) FILTER (WHERE payment_status IN ('CREATED','PENDING','AUTHORIZED')) AS pending_payments,
+                            COUNT(*) FILTER (WHERE payment_status IN ('REFUND_PENDING','REFUNDED','PARTIALLY_REFUNDED')) AS refunds,
+                            COALESCE(SUM(amount) FILTER (WHERE payment_status = 'SUCCESS'), 0) AS total_revenue
+                        FROM razorpay_payments
+                        WHERE booking_id IN (SELECT id FROM ticket_bookings WHERE match_id = ?)
+                        """, matchId)
+                : jdbcTemplate.queryForMap("""
+                        SELECT
+                            COUNT(*) AS total_transactions,
+                            COUNT(*) FILTER (WHERE payment_status = 'SUCCESS') AS successful_payments,
+                            COUNT(*) FILTER (WHERE payment_status = 'FAILED') AS failed_payments,
+                            COUNT(*) FILTER (WHERE payment_status IN ('CREATED','PENDING','AUTHORIZED')) AS pending_payments,
+                            COUNT(*) FILTER (WHERE payment_status IN ('REFUND_PENDING','REFUNDED','PARTIALLY_REFUNDED')) AS refunds,
+                            COALESCE(SUM(amount) FILTER (WHERE payment_status = 'SUCCESS'), 0) AS total_revenue
+                        FROM razorpay_payments
+                        """);
         Map<String, Object> result = new LinkedHashMap<>(paymentStats);
         if (matchId != null) {
             Long bookedSeats = jdbcTemplate.queryForObject(

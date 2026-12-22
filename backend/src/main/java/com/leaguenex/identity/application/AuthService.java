@@ -107,7 +107,7 @@ public class AuthService {
         return issueTokens(user, request.deviceLabel());
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = UnauthorizedOperationException.class)
     public AuthResponse refresh(String rawRefreshToken) {
         RefreshToken existing = refreshTokenRepository.findByTokenHashForUpdate(sha256(rawRefreshToken))
                 .orElseThrow(() -> new UnauthorizedOperationException("Invalid refresh token"));
