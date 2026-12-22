@@ -42,7 +42,8 @@ public class PredictionApiController {
         }
         UUID modelRunId = (UUID) runs.get(0).get("id");
         Map<String, Object> match = jdbcTemplate.queryForMap(
-                "SELECT home_team_id, away_team_id FROM matches WHERE id = ?", matchId);
+                "SELECT f.home_team_id, f.away_team_id FROM matches m JOIN fixtures f ON f.id = m.fixture_id WHERE m.id = ?",
+                matchId);
         UUID homeTeamId = (UUID) match.get("home_team_id");
         UUID awayTeamId = (UUID) match.get("away_team_id");
 
@@ -72,9 +73,11 @@ public class PredictionApiController {
     private double computeTeamWinRate(UUID teamId) {
         List<Map<String, Object>> stats = jdbcTemplate.queryForList(
                 """
-                SELECT m.home_team_id, mr.home_score, mr.away_score
-                FROM matches m JOIN match_results mr ON mr.match_id = m.id
-                WHERE mr.verified = true AND (m.home_team_id = ? OR m.away_team_id = ?)
+                SELECT f.home_team_id, mr.home_score, mr.away_score
+                FROM matches m
+                JOIN fixtures f ON f.id = m.fixture_id
+                JOIN match_results mr ON mr.match_id = m.id
+                WHERE mr.verified_at IS NOT NULL AND (f.home_team_id = ? OR f.away_team_id = ?)
                 """,
                 teamId, teamId);
         if (stats.isEmpty()) return 0.5;

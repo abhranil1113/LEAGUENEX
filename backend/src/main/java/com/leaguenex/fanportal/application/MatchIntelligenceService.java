@@ -26,7 +26,12 @@ public class MatchIntelligenceService {
     @Transactional(readOnly = true)
     public Map<String, Object> getMatchIntelligence(UUID matchId) {
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
-                "SELECT id, home_team_id, away_team_id, scheduled_start_time FROM matches WHERE id = ?",
+                """
+                SELECT m.id, f.home_team_id, f.away_team_id, f.scheduled_start_time
+                FROM matches m
+                JOIN fixtures f ON f.id = m.fixture_id
+                WHERE m.id = ?
+                """,
                 matchId);
         if (rows.isEmpty()) {
             throw new ResourceNotFoundException("Match not found");
@@ -60,15 +65,16 @@ public class MatchIntelligenceService {
     public Map<String, Object> getHeadToHead(UUID homeTeamId, UUID awayTeamId, UUID excludeMatchId, Instant beforeTime) {
         List<Map<String, Object>> encounters = jdbcTemplate.queryForList(
                 """
-                SELECT m.id, m.home_team_id, m.away_team_id, m.scheduled_start_time,
+                SELECT m.id, f.home_team_id, f.away_team_id, f.scheduled_start_time,
                        mr.home_score, mr.away_score
                 FROM matches m
+                JOIN fixtures f ON f.id = m.fixture_id
                 JOIN match_results mr ON mr.match_id = m.id
-                WHERE mr.verified = true
+                WHERE mr.verified_at IS NOT NULL
                   AND m.id <> ?
-                  AND m.scheduled_start_time < ?
-                  AND ((m.home_team_id = ? AND m.away_team_id = ?) OR (m.home_team_id = ? AND m.away_team_id = ?))
-                ORDER BY m.scheduled_start_time DESC
+                  AND f.scheduled_start_time < ?
+                  AND ((f.home_team_id = ? AND f.away_team_id = ?) OR (f.home_team_id = ? AND f.away_team_id = ?))
+                ORDER BY f.scheduled_start_time DESC
                 LIMIT 20
                 """,
                 excludeMatchId, Timestamp.from(beforeTime),
@@ -117,14 +123,15 @@ public class MatchIntelligenceService {
     private List<Map<String, Object>> fetchRecentVerifiedMatches(UUID teamId, Instant beforeTime, int limit) {
         return jdbcTemplate.queryForList(
                 """
-                SELECT m.id, m.home_team_id, m.away_team_id, m.scheduled_start_time,
+                SELECT m.id, f.home_team_id, f.away_team_id, f.scheduled_start_time,
                        mr.home_score, mr.away_score
                 FROM matches m
+                JOIN fixtures f ON f.id = m.fixture_id
                 JOIN match_results mr ON mr.match_id = m.id
-                WHERE mr.verified = true
-                  AND m.scheduled_start_time < ?
-                  AND (m.home_team_id = ? OR m.away_team_id = ?)
-                ORDER BY m.scheduled_start_time DESC
+                WHERE mr.verified_at IS NOT NULL
+                  AND f.scheduled_start_time < ?
+                  AND (f.home_team_id = ? OR f.away_team_id = ?)
+                ORDER BY f.scheduled_start_time DESC
                 LIMIT ?
                 """,
                 Timestamp.from(beforeTime), teamId, teamId, limit);

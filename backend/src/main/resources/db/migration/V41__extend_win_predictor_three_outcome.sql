@@ -12,5 +12,5 @@ ALTER TABLE ml_model_runs
 ALTER TABLE match_win_predictor_evaluations
     ADD COLUMN IF NOT EXISTS log_loss NUMERIC(8,6);
 
-CREATE INDEX IF NOT EXISTS idx_matches_teams_scheduled
-    ON matches (home_team_id, away_team_id, scheduled_start_time DESC);
+CREATE INDEX IF NOT EXISTS idx_fixtures_teams_scheduled
+    ON fixtures (home_team_id, away_team_id, scheduled_start_time DESC);
