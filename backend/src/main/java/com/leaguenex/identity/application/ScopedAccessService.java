@@ -165,7 +165,7 @@ public class ScopedAccessService {
                 athleteId, athleteId
         );
         if (boundCount == null || boundCount == 0) {
-            throw new ForbiddenException("Athlete is not bound to any active registration or contract");
+            throw new UnauthorizedOperationException("Athlete is not bound to any active registration or contract");
         }
         Integer authorizedCount = jdbcTemplate.queryForObject(
                 """

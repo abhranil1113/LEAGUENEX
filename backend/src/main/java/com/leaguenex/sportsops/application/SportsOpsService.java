@@ -118,6 +118,7 @@ public class SportsOpsService {
 
     @Transactional
     public Map<String, Object> createAcademy(UUID clubId, String name, String city) {
+        scopedAccessService.requireClubAccess(clubId);
         UUID id = UUID.randomUUID();
         jdbcTemplate.update("INSERT INTO sports_academies (id, club_id, name, city) VALUES (?, ?, ?, ?)", id, clubId, name, city);
         return Map.of("id", id, "name", name);
@@ -130,6 +131,12 @@ public class SportsOpsService {
 
     @Transactional
     public Map<String, Object> createDevelopmentPlan(UUID academyId, UUID athleteId, String goalTitle) {
+        UUID clubId = jdbcTemplate.queryForObject(
+                "SELECT club_id FROM sports_academies WHERE id = ?", UUID.class, academyId);
+        scopedAccessService.requireClubAccess(clubId);
+        scopedAccessService.requireAthleteAccess(
+                org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication(),
+                athleteId);
         UUID id = UUID.randomUUID();
         jdbcTemplate.update(
                 "INSERT INTO academy_development_plans (id, academy_id, athlete_id, coach_id, goal_title) VALUES (?, ?, ?, ?, ?)",
@@ -144,6 +151,9 @@ public class SportsOpsService {
         if (!scopedAccessService.isSuperAdmin() && !scopedAccessService.hasRole("CLUB_ADMIN")) {
             throw new ForbiddenException("Only authorized medical/club administrators can record medical diagnoses");
         }
+        scopedAccessService.requireAthleteAccess(
+                org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication(),
+                athleteId);
         UUID id = UUID.randomUUID();
         jdbcTemplate.update("""
                 INSERT INTO medical_rehab_plans (id, athlete_id, diagnosis, severity, created_by)
@@ -157,6 +167,11 @@ public class SportsOpsService {
         if (!scopedAccessService.isSuperAdmin() && !scopedAccessService.hasRole("CLUB_ADMIN")) {
             throw new ForbiddenException("Only authorized medical/club administrators can approve return-to-play");
         }
+        UUID athleteId = jdbcTemplate.queryForObject(
+                "SELECT athlete_id FROM medical_rehab_plans WHERE id = ?", UUID.class, planId);
+        scopedAccessService.requireAthleteAccess(
+                org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication(),
+                athleteId);
         String norm = clearanceStatus == null ? "" : clearanceStatus.trim().toUpperCase();
         if (!Set.of("CLEARED", "REJECTED").contains(norm)) {
             throw new BadRequestException("Invalid clearance status: " + clearanceStatus);
@@ -169,14 +184,9 @@ public class SportsOpsService {
 
     @Transactional(readOnly = true)
     public List<Map<String, Object>> listAthleteClearances(UUID athleteId) {
-        if (scopedAccessService.hasRole("ATHLETE")) {
-            Long own = jdbcTemplate.queryForObject(
-                    "SELECT COUNT(*) FROM athlete_user_links WHERE athlete_id = ? AND user_id = ?",
-                    Long.class, athleteId, currentUserId());
-            if (own == null || own == 0) {
-                throw new ForbiddenException("Athletes can only view their own medical clearances");
-            }
-        }
+        scopedAccessService.requireAthleteAccess(
+                org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication(),
+                athleteId);
         if (scopedAccessService.hasRole("COACH")) {
             return jdbcTemplate.queryForList(
                     "SELECT id, athlete_id, severity, recovery_progress_pct, clearance_status, updated_at FROM medical_rehab_plans WHERE athlete_id = ?",
