@@ -94,12 +94,23 @@ public class FanPortalService {
     @Transactional
     public Map<String, Object> updateMyProfile(Authentication auth, Map<String, Object> body) {
         UUID userId = scopedAccessService.currentUserId(auth);
+        Object fullNameObj = body.get("fullName");
+        if (fullNameObj != null && !String.valueOf(fullNameObj).trim().isEmpty()) {
+            String fullName = String.valueOf(fullNameObj).trim();
+            int spaceIdx = fullName.indexOf(' ');
+            String firstName = spaceIdx > 0 ? fullName.substring(0, spaceIdx) : fullName;
+            String lastName = spaceIdx > 0 ? fullName.substring(spaceIdx + 1).trim() : "";
+            jdbcTemplate.update(
+                    "UPDATE users SET first_name = ?, last_name = ?, updated_at = now() WHERE id = ?",
+                    firstName, lastName, userId);
+        }
+        Object displayName = body.get("displayName") != null ? body.get("displayName") : fullNameObj;
         jdbcTemplate.update(
                 "INSERT INTO fan_profiles (user_id, display_name) VALUES (?, 'Fan') ON CONFLICT (user_id) DO NOTHING",
                 userId);
         return jdbcTemplate.queryForMap(
                 "UPDATE fan_profiles SET display_name = COALESCE(?, display_name), bio = COALESCE(?, bio), updated_at = now() WHERE user_id = ? RETURNING *",
-                body.get("displayName"), body.get("bio"), userId);
+                displayName, body.get("bio"), userId);
     }
 
     @Transactional
@@ -205,9 +216,21 @@ public class FanPortalService {
             throw new ConflictException("You have already voted in this poll");
         }
         for (Map<String, String> ans : answers) {
+            UUID questionId = UUID.fromString(ans.get("questionId"));
+            UUID optionId = UUID.fromString(ans.get("optionId"));
+            Long validOption = jdbcTemplate.queryForObject(
+                    """
+                    SELECT COUNT(*) FROM fan_poll_options o
+                    JOIN fan_poll_questions q ON q.id = o.question_id
+                    WHERE q.id = ? AND q.poll_id = ? AND o.id = ?
+                    """,
+                    Long.class, questionId, pollId, optionId);
+            if (validOption == null || validOption == 0) {
+                throw new BadRequestException("Invalid question or option for this poll");
+            }
             jdbcTemplate.update(
                     "INSERT INTO fan_poll_question_votes (poll_id, question_id, option_id, user_id) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING",
-                    pollId, UUID.fromString(ans.get("questionId")), UUID.fromString(ans.get("optionId")), userId);
+                    pollId, questionId, optionId, userId);
         }
         return Map.of("pollId", pollId, "voted", true);
     }
@@ -264,9 +287,10 @@ public class FanPortalService {
         if (questions != null) {
             int qOrder = 1;
             for (Map<String, Object> q : questions) {
+                Object qText = q.get("questionText") != null ? q.get("questionText") : q.get("prompt");
                 Map<String, Object> savedQ = jdbcTemplate.queryForMap(
                         "INSERT INTO fan_poll_questions (poll_id, question_text, question_type, sort_order) VALUES (?, ?, ?, ?) RETURNING *",
-                        pollId, String.valueOf(q.get("questionText")),
+                        pollId, String.valueOf(qText),
                         String.valueOf(q.getOrDefault("questionType", "SINGLE_CHOICE")).toUpperCase(), qOrder++);
                 UUID qId = (UUID) savedQ.get("id");
                 @SuppressWarnings("unchecked")
@@ -541,7 +565,7 @@ public class FanPortalService {
     public Map<String, Object> adminUpdateFanStatus(UUID fanUserId, String newStatus, String reason) {
         requireSuperAdmin();
         String normalized = newStatus == null ? "" : newStatus.trim().toUpperCase();
-        if (!Set.of("ACTIVE", "SUSPENDED", "INACTIVE").contains(normalized)) {
+        if (!Set.of("ACTIVE", "SUSPENDED", "INACTIVE", "DEACTIVATED").contains(normalized)) {
             throw new BadRequestException("Invalid fan account status: " + newStatus);
         }
         int updated = jdbcTemplate.update(
@@ -550,7 +574,7 @@ public class FanPortalService {
         if (updated == 0) {
             throw new NotFoundException("Fan profile not found");
         }
-        String userStatus = "ACTIVE".equals(normalized) ? "ACTIVE" : "SUSPENDED";
+        String userStatus = "ACTIVE".equals(normalized) ? "ACTIVE" : ("DEACTIVATED".equals(normalized) ? "DEACTIVATED" : "SUSPENDED");
         jdbcTemplate.update("UPDATE users SET status = ?, updated_at = NOW() WHERE id = ?", userStatus, fanUserId);
 
         UUID actorId = currentUserId();
