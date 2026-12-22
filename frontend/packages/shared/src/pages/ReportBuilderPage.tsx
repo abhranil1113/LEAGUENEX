@@ -7,6 +7,9 @@ export function ReportBuilderPage() {
   const [datasets, setDatasets] = useState<any[]>([]);
   const [reports, setReports] = useState<any[]>([]);
   const [selectedDataset, setSelectedDataset] = useState('COMPETITION_STANDINGS');
+  const [selectedDimensions, setSelectedDimensions] = useState<string[]>([]);
+  const [selectedMetrics, setSelectedMetrics] = useState<string[]>([]);
+  const [formula, setFormula] = useState('');
   const [name, setName] = useState('');
   const [chartType, setChartType] = useState('TABLE');
   const [execution, setExecution] = useState<any | null>(null);
@@ -25,7 +28,13 @@ export function ReportBuilderPage() {
     e.preventDefault();
     setError(null);
     try {
-      await (api as any).reportBuilder.createReport({ name, datasetId: selectedDataset, chartType });
+      await (api as any).reportBuilder.createReport({
+        name,
+        datasetId: selectedDataset,
+        dimensions: selectedDimensions,
+        metrics: selectedMetrics,
+        chartType,
+      });
       setName('');
       load();
     } catch (err: any) {
@@ -67,8 +76,14 @@ export function ReportBuilderPage() {
           <option value="TABLE">TABLE</option>
           <option value="BAR">BAR</option>
           <option value="LINE">LINE</option>
+          <option value="PIE">PIE</option>
+          <option value="AREA">AREA</option>
           <option value="KPI">KPI</option>
         </select>
+        <input value={formula} onChange={(e) => setFormula(e.target.value)} placeholder="Formula e.g. (won / played) * 100" style={{ padding: 8, borderRadius: 6, border: '1px solid #d1d5db', minWidth: 220 }} />
+        <button type="button" onClick={() => (api as any).reportBuilder?.previewDataset(selectedDataset).then((rows: any[]) => setExecution({ rowCount: rows.length, rows })).catch((err: any) => setError(err?.message || 'Preview failed'))} style={{ padding: '8px 14px', borderRadius: 6, border: '1px solid #2563eb', background: '#fff', color: '#2563eb', fontWeight: 600, cursor: 'pointer' }}>
+          Preview Dataset
+        </button>
         <button type="submit" style={{ padding: '8px 14px', borderRadius: 6, border: 'none', background: '#2563eb', color: '#fff', fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
           <Plus size={14} /> Create Report
         </button>
