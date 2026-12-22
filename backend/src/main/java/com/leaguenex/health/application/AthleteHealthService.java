@@ -35,20 +35,9 @@ public class AthleteHealthService {
     }
 
     private void requireAthleteViewAccess(UUID athleteId) {
-        if (scopedAccessService.isSuperAdmin()
-                || scopedAccessService.hasRole("CLUB_ADMIN")
-                || scopedAccessService.hasRole("COACH")) {
-            return;
-        }
-        if (scopedAccessService.hasRole("ATHLETE")) {
-            Long own = jdbcTemplate.queryForObject(
-                    "SELECT COUNT(*) FROM athlete_user_links WHERE athlete_id = ? AND user_id = ?",
-                    Long.class, athleteId, currentUserId());
-            if (own != null && own > 0) {
-                return;
-            }
-        }
-        throw new ForbiddenException("Unauthorized to view this athlete's health records");
+        scopedAccessService.requireAthleteAccess(
+                org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication(),
+                athleteId);
     }
 
     @Transactional

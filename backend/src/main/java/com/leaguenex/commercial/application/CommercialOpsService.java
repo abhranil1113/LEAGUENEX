@@ -195,6 +195,7 @@ public class CommercialOpsService {
 
     @Transactional(readOnly = true)
     public List<Map<String, Object>> listPrizePools(UUID competitionId) {
+        scopedAccessService.requireLeagueOrSuperAdmin();
         return jdbcTemplate.queryForList("SELECT * FROM competition_prize_pools WHERE competition_id = ? ORDER BY created_at DESC", competitionId);
     }
 

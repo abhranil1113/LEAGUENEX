@@ -16,7 +16,7 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
-      - name: Run Maven clean verify (Unit, Integration & Flyway V1-V39 via Testcontainers)
+      - name: Run Maven clean verify (Unit, Integration & Flyway V1-V40 via Testcontainers)
         run: mvn -f backend/pom.xml clean verify
 
   frontend-verify:

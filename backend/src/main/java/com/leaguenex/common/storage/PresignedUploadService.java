@@ -141,7 +141,7 @@ public class PresignedUploadService {
         jdbcTemplate.update("""
                 UPDATE file_upload_sessions
                 SET file_id = ?, actual_size = COALESCE(?, expected_size), provider_etag = ?,
-                    status = 'READY', scan_status = 'CLEAN', scan_completed_at = NOW(),
+                    status = 'READY', scan_status = 'PENDING',
                     completed_at = NOW(), updated_at = NOW()
                 WHERE id = ?
                 """, fileId, actualSize, providerEtag, uploadId);
