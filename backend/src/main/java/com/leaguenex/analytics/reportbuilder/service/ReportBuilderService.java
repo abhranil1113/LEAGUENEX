@@ -105,7 +105,7 @@ public class ReportBuilderService {
             return jdbcTemplate.queryForList("SELECT * FROM custom_reports ORDER BY updated_at DESC LIMIT 100");
         }
         return jdbcTemplate.queryForList(
-                "SELECT * FROM custom_reports WHERE created_by = ? OR visibility = 'PUBLIC' ORDER BY updated_at DESC LIMIT 100",
+                "SELECT * FROM custom_reports WHERE created_by = ? ORDER BY updated_at DESC LIMIT 100",
                 userId);
     }
 
@@ -117,9 +117,7 @@ public class ReportBuilderService {
             throw new NotFoundException("Report not found");
         }
         Map<String, Object> report = rows.get(0);
-        if (!scopedAccessService.isSuperAdmin(userId)
-                && !userId.equals(report.get("created_by"))
-                && !"PUBLIC".equals(report.get("visibility"))) {
+        if (!scopedAccessService.isSuperAdmin(userId) && !userId.equals(report.get("created_by"))) {
             throw new com.leaguenex.common.exception.ForbiddenException("Access denied to this report");
         }
         return report;
@@ -143,17 +141,20 @@ public class ReportBuilderService {
                 """
                 UPDATE custom_reports
                 SET name = ?, description = COALESCE(?, description), dataset_id = ?,
-                    dimensions_json = ?::jsonb, metrics_json = ?::jsonb, filters_json = ?::jsonb,
-                    sorting_json = ?::jsonb, calculated_fields_json = ?::jsonb,
+                    dimensions_json = COALESCE(?::jsonb, dimensions_json),
+                    metrics_json = COALESCE(?::jsonb, metrics_json),
+                    filters_json = COALESCE(?::jsonb, filters_json),
+                    sorting_json = COALESCE(?::jsonb, sorting_json),
+                    calculated_fields_json = COALESCE(?::jsonb, calculated_fields_json),
                     chart_type = ?, visibility = ?, updated_at = now()
                 WHERE id = ?
                 """,
                 name, body.get("description"), datasetId,
-                toJson(body.getOrDefault("dimensions", List.of())),
-                toJson(body.getOrDefault("metrics", List.of())),
-                toJson(body.getOrDefault("filters", List.of())),
-                toJson(body.getOrDefault("sorting", List.of())),
-                toJson(body.getOrDefault("calculatedFields", List.of())),
+                body.containsKey("dimensions") ? toJson(body.get("dimensions")) : null,
+                body.containsKey("metrics") ? toJson(body.get("metrics")) : null,
+                body.containsKey("filters") ? toJson(body.get("filters")) : null,
+                body.containsKey("sorting") ? toJson(body.get("sorting")) : null,
+                body.containsKey("calculatedFields") ? toJson(body.get("calculatedFields")) : null,
                 chartType, visibility, reportId);
         return getReport(auth, reportId);
     }
@@ -188,7 +189,7 @@ public class ReportBuilderService {
     public Map<String, Object> executeReport(Authentication auth, UUID reportId, int limit) {
         Map<String, Object> report = getReport(auth, reportId);
         String datasetId = String.valueOf(report.get("dataset_id"));
-        List<Map<String, Object>> data = runSafeDatasetQuery(datasetId, limit);
+        List<Map<String, Object>> data = runSafeDatasetQuery(auth, datasetId, limit);
         UUID execId = UUID.randomUUID();
         jdbcTemplate.update(
                 """
@@ -200,7 +201,11 @@ public class ReportBuilderService {
     }
 
     @Transactional(readOnly = true)
-    public List<Map<String, Object>> runSafeDatasetQuery(String datasetId, int limit) {
+    public List<Map<String, Object>> runSafeDatasetQuery(Authentication auth, String datasetId, int limit) {
+        UUID userId = scopedAccessService.currentUserId(auth);
+        if (!scopedAccessService.isSuperAdmin(userId) && Set.of("ATHLETE_HEALTH_ANALYTICS", "FINANCIAL_ANALYTICS").contains(datasetId)) {
+            throw new com.leaguenex.common.exception.ForbiddenException("Restricted dataset requires SUPER_ADMIN access");
+        }
         int safeLimit = Math.max(1, Math.min(limit, 500));
         return switch (datasetId) {
             case "COMPETITION_STANDINGS" -> jdbcTemplate.queryForList(
@@ -232,7 +237,7 @@ public class ReportBuilderService {
     @Transactional(readOnly = true)
     public byte[] exportCsv(Authentication auth, UUID reportId) {
         Map<String, Object> report = getReport(auth, reportId);
-        List<Map<String, Object>> rows = runSafeDatasetQuery(String.valueOf(report.get("dataset_id")), 500);
+        List<Map<String, Object>> rows = runSafeDatasetQuery(auth, String.valueOf(report.get("dataset_id")), 500);
         if (rows.isEmpty()) {
             return "No data\n".getBytes(StandardCharsets.UTF_8);
         }
@@ -363,7 +368,10 @@ public class ReportBuilderService {
             try {
                 return Double.parseDouble(token);
             } catch (NumberFormatException ignored) {
-                return toDouble(row != null ? row.get(token) : null);
+                if (row == null || !row.containsKey(token)) {
+                    throw new BadRequestException("Unknown field in formula: " + token);
+                }
+                return toDouble(row.get(token));
             }
         }
 
@@ -392,8 +400,9 @@ public class ReportBuilderService {
     private String escapeCsv(Object raw) {
         if (raw == null) return "";
         String s = String.valueOf(raw);
-        if (!s.isEmpty() && ("=+-@".indexOf(s.charAt(0)) >= 0)) {
-            s = "'" + s; // CSV formula injection protection
+        String trimmed = s.stripLeading();
+        if (!trimmed.isEmpty() && ("=+-@\t\r".indexOf(trimmed.charAt(0)) >= 0)) {
+            s = "'" + s; // CSV formula injection protection even after leading whitespace
         }
         return "\"" + s.replace("\"", "\"\"") + "\"";
     }

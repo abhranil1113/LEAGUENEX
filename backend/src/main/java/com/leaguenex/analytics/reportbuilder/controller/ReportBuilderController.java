@@ -72,8 +72,8 @@ public class ReportBuilderController {
     @PostMapping("/reports/preview")
     @PreAuthorize("hasAuthority('ANALYTICS_READ') or hasRole('SUPER_ADMIN') or hasRole('LEAGUE_ADMIN')")
     public ApiResponse<List<Map<String, Object>>> previewDataset(
-            @RequestParam String datasetId, @RequestParam(defaultValue = "50") int limit) {
-        return ApiResponse.ok(service.runSafeDatasetQuery(datasetId, limit));
+            Authentication auth, @RequestParam String datasetId, @RequestParam(defaultValue = "50") int limit) {
+        return ApiResponse.ok(service.runSafeDatasetQuery(auth, datasetId, limit));
     }
 
     @PostMapping("/reports/{reportId}/execute")
