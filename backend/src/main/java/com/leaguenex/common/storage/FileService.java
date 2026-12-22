@@ -203,8 +203,8 @@ public class FileService {
         FileUpload entity = requireAuthorizedFile(auth, fileId);
         Resource resource = storageService.loadAsResource(entity.getStorageKey());
         byte[] bytes;
-        try {
-            bytes = resource.getInputStream().readAllBytes();
+        try (java.io.InputStream input = resource.getInputStream()) {
+            bytes = input.readAllBytes();
         } catch (IOException ex) {
             throw new BusinessRuleException("Unable to read stored file for scanning");
         }

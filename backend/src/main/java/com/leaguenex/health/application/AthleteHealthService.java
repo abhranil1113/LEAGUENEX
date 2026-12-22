@@ -45,6 +45,7 @@ public class AthleteHealthService {
                                                 BigDecimal vo2Max, Integer restingHr, BigDecimal bodyFatPct,
                                                 String physioReport, String notes) {
         requireStaffOrAdmin();
+        requireAthleteViewAccess(athleteId);
         UUID id = UUID.randomUUID();
         jdbcTemplate.update("""
                 INSERT INTO athlete_health_assessments
@@ -61,6 +62,7 @@ public class AthleteHealthService {
     @Transactional
     public Map<String, Object> logTrainingLoad(UUID athleteId, LocalDate sessionDate, int durationMinutes, int intensityRpe, String notes) {
         requireStaffOrAdmin();
+        requireAthleteViewAccess(athleteId);
         if (intensityRpe < 1 || intensityRpe > 10 || durationMinutes <= 0) {
             throw new BadRequestException("Invalid training load duration or RPE (1-10)");
         }
@@ -78,6 +80,7 @@ public class AthleteHealthService {
     public Map<String, Object> recordInjury(UUID athleteId, String category, String severity, LocalDate injuryDate,
                                             LocalDate expectedRecoveryDate, String physioRecommendation) {
         requireStaffOrAdmin();
+        requireAthleteViewAccess(athleteId);
         String sev = severity == null ? "MODERATE" : severity.trim().toUpperCase();
         if (!Set.of("LOW", "MODERATE", "HIGH", "CRITICAL").contains(sev)) {
             throw new BadRequestException("Invalid injury severity: " + severity);

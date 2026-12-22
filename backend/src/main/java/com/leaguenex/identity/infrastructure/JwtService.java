@@ -22,6 +22,9 @@ public class JwtService {
             @Value("${leaguenex.security.jwt.secret}") String secret,
             @Value("${leaguenex.security.jwt.access-token-expiration-ms:900000}") long accessTokenExpirationMs
     ) {
+        if (secret == null || secret.getBytes(StandardCharsets.UTF_8).length < 32) {
+            throw new IllegalArgumentException("JWT secret must be at least 32 bytes (256 bits)");
+        }
         this.signingKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
         this.accessTokenExpirationMs = accessTokenExpirationMs;
     }

@@ -52,9 +52,13 @@ public class RateLimitFilter extends OncePerRequestFilter {
                 : properties.getRateLimit().getApiPerMinute();
 
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        String forwardedFor = request.getHeader("X-Forwarded-For");
+        String clientIp = (forwardedFor != null && !forwardedFor.isBlank())
+                ? forwardedFor.split(",")[0].trim()
+                : request.getRemoteAddr();
         String identity = (auth != null && auth.isAuthenticated() && !"anonymousUser".equals(auth.getPrincipal()))
                 ? "user:" + auth.getName()
-                : "ip:" + request.getRemoteAddr();
+                : "ip:" + clientIp;
 
         RateLimitDecision decision = rateLimiter.check(policy, identity, limit, 60, isAuthEndpoint);
         if (!decision.allowed()) {

@@ -66,9 +66,15 @@ public class FileController {
                 ? downloaded.metadata().getMimeType()
                 : MediaType.APPLICATION_OCTET_STREAM_VALUE;
 
+        org.springframework.http.ContentDisposition disposition = org.springframework.http.ContentDisposition
+                .attachment()
+                .filename(filename, java.nio.charset.StandardCharsets.UTF_8)
+                .build();
+
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(mimeType))
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename.replace("\"", "") + "\"")
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
+                .header("X-Content-Type-Options", "nosniff")
                 .body(downloaded.resource());
     }
 
