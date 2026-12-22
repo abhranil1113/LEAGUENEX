@@ -16,8 +16,11 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
-      - name: Run Maven clean verify (Unit, Integration & Flyway V1-V40 via Testcontainers)
+      - name: Run Maven clean verify (Unit, Integration & Flyway V1-V41 via Testcontainers)
         run: mvn -f backend/pom.xml clean verify
+        env:
+          QR_TOKEN_SECRET: ${{ secrets.QR_TOKEN_SECRET || 'ci-only-32-byte-qr-secret-xxxxxxxxxxxx' }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET || 'ci-only-32-byte-jwt-secret-xxxxxxxxxxx' }}
 
   frontend-verify:
     runs-on: ubuntu-latest

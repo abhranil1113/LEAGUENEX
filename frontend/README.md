@@ -1,4 +1,4 @@
-# LEAGUENEX Frontend Workspace (6 Role-Based Applications)
+# LEAGUENEX Frontend Workspace (7 Role-Based Applications)
 
 ## Applications & Fixed Development Ports
 
@@ -10,6 +10,7 @@
 | LEAGUENEX Coach & Team Portal | `@leaguenex/coach` | `COACH` | 5176 | http://localhost:5176 |
 | LEAGUENEX Athlete Self-Service | `@leaguenex/athlete` | `ATHLETE` | 5177 | http://localhost:5177 |
 | LEAGUENEX Match Official Portal | `@leaguenex/referee` | `REFEREE` | 5178 | http://localhost:5178 |
+| LEAGUENEX Fan Portal | `@leaguenex/fan` | `FAN` | 5179 | http://localhost:5179 |
 
 Each Vite config sets `strictPort: true` on its assigned port and shares `@leaguenex/shared` (`frontend/packages/shared/`).
 
