@@ -29,6 +29,23 @@ class TestPredictAndEvaluate(unittest.TestCase):
         self.assertIn(champion, {"XGBOOST", "RANDOM_FOREST"})
         self.assertEqual(len(results[champion]["cm"]), 3)
 
+    def test_logistic_baseline_and_calibration_metrics(self):
+        from ml.predict_and_evaluate import train_and_select_champion
+        rows = []
+        for i in range(30):
+            if i % 3 == 0:
+                h, a = 2, 0
+            elif i % 3 == 1:
+                h, a = 1, 1
+            else:
+                h, a = 0, 2
+            rows.append((f"m{i}", "team-a", "team-b", h, a, f"2026-01-{i + 1:02d}T10:00:00Z"))
+        X, y = build_chronological_features(rows)
+        summary = train_and_select_champion(X, y, artifact_dir="ml/artifacts_test")
+        self.assertIn(summary["champion"], {"LOGISTIC_REGRESSION", "RANDOM_FOREST", "XGBOOST"})
+        self.assertIn("log_loss", summary["metrics"][summary["champion"]])
+        self.assertIn("brier_score", summary["metrics"][summary["champion"]])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -166,5 +166,8 @@ export function createFanPortalApi(http: AxiosInstance) {
 
     getWinPredictorMatch: (matchId: string) =>
       unwrap<Record<string, unknown>>(http.get(`/api/v1/fan-portal/public/win-predictor/matches/${matchId}`)),
+
+    getWinPredictorIntelligence: (matchId: string) =>
+      unwrap<Record<string, unknown>>(http.get(`/api/v1/fan-portal/public/win-predictor/matches/${matchId}/intelligence`)),
   };
 }

@@ -1,6 +1,7 @@
 package com.leaguenex.fanportal.api;
 
 import com.leaguenex.common.api.ApiResponse;
+import com.leaguenex.fanportal.application.MatchIntelligenceService;
 import com.leaguenex.fanportal.application.WinPredictorService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
@@ -15,9 +16,11 @@ import org.springframework.web.bind.annotation.*;
 public class WinPredictorController {
 
     private final WinPredictorService service;
+    private final MatchIntelligenceService intelligenceService;
 
-    public WinPredictorController(WinPredictorService service) {
+    public WinPredictorController(WinPredictorService service, MatchIntelligenceService intelligenceService) {
         this.service = service;
+        this.intelligenceService = intelligenceService;
     }
 
     @GetMapping("/matches")
@@ -29,5 +32,10 @@ public class WinPredictorController {
     @GetMapping("/matches/{matchId}")
     public ResponseEntity<ApiResponse<Map<String, Object>>> getMatchPrediction(@PathVariable UUID matchId) {
         return ResponseEntity.ok(ApiResponse.ok(service.getOrComputeMatchPrediction(matchId)));
+    }
+
+    @GetMapping("/matches/{matchId}/intelligence")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getMatchIntelligence(@PathVariable UUID matchId) {
+        return ResponseEntity.ok(ApiResponse.ok(intelligenceService.getMatchIntelligence(matchId)));
     }
 }

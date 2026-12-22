@@ -164,3 +164,58 @@ def run_pipeline():
 
 if __name__ == "__main__":
     run_pipeline()
+
+
+def evaluate_multiclass_probabilities(y_true, probs):
+    """Compute multiclass log loss and multiclass Brier score without relying on accuracy alone."""
+    from sklearn.metrics import log_loss
+
+    eps = 1e-15
+    clipped = np.clip(probs, eps, 1.0 - eps)
+    clipped = clipped / clipped.sum(axis=1, keepdims=True)
+    y_one_hot = np.eye(3)[y_true]
+    brier = float(np.mean(np.sum((clipped - y_one_hot) ** 2, axis=1)))
+    ll = float(log_loss(y_true, clipped, labels=[0, 1, 2]))
+    return {"log_loss": round(ll, 6), "brier_score": round(brier, 6)}
+
+
+def train_and_select_champion(X, y, artifact_dir="ml/artifacts"):
+    """Train Logistic Regression baseline, Random Forest, and XGBoost with chronological split & calibration."""
+    from sklearn.calibration import CalibratedClassifierCV
+    from sklearn.linear_model import LogisticRegression
+    import joblib
+
+    if len(X) < 15:
+        raise ValueError("Insufficient historical matches for training (minimum 15 required)")
+
+    split_idx = int(len(X) * 0.75)
+    X_train, X_val = X[:split_idx], X[split_idx:]
+    y_train, y_val = y[:split_idx], y[split_idx:]
+
+    candidates = {
+        "LOGISTIC_REGRESSION": LogisticRegression(max_iter=1000, class_weight="balanced", random_state=42),
+        "RANDOM_FOREST": RandomForestClassifier(n_estimators=100, class_weight="balanced", random_state=42),
+        "XGBOOST": XGBClassifier(n_estimators=100, eval_metric="mlogloss", random_state=42),
+    }
+
+    metrics_by_model = {}
+    best_name, best_model, best_score = None, None, float("inf")
+    for name, base_clf in candidates.items():
+        clf = CalibratedClassifierCV(base_clf, method="sigmoid", cv=3) if len(X_train) >= 15 else base_clf
+        clf.fit(X_train, y_train)
+        probs = clf.predict_proba(X_val)
+        preds = np.argmax(probs, axis=1)
+        prob_metrics = evaluate_multiclass_probabilities(y_val, probs)
+        acc = float(accuracy_score(y_val, preds))
+        macro_f1 = float(f1_score(y_val, preds, average="macro", zero_division=0))
+        metrics_by_model[name] = {**prob_metrics, "accuracy": round(acc, 4), "macro_f1": round(macro_f1, 4)}
+        composite = prob_metrics["log_loss"] + prob_metrics["brier_score"]
+        if composite < best_score:
+            best_score = composite
+            best_name = name
+            best_model = clf
+
+    os.makedirs(artifact_dir, exist_ok=True)
+    artifact_path = os.path.join(artifact_dir, "champion_model.joblib")
+    joblib.dump({"model": best_model, "algorithm": best_name, "version": "predictx-v1", "metrics": metrics_by_model[best_name]}, artifact_path)
+    return {"champion": best_name, "metrics": metrics_by_model, "artifact_path": artifact_path}
