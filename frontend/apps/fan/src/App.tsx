@@ -23,6 +23,7 @@ import {
 } from './pages/FanPortalPages';
 import { FanTicketingPage } from './pages/FanTicketingPage';
 import { WinPredictorPage } from './pages/WinPredictorPage';
+import { FanAchievementsPage, PrivateFantasyLeaguesPage } from './pages/FanAchievementsAndLeaguesPages';
 import { FanEngagementPage } from './pages/FanEngagementPage';
 import { MerchandiseShopPage } from '@leaguenex/shared';
 
@@ -43,6 +44,8 @@ const NAV_GROUPS: NavGroup[] = [
       { to: '/matches', label: 'Match Centre', icon: <Radio size={17} /> },
       { to: '/tickets', label: 'Match Tickets', icon: <Ticket size={17} /> },
       { to: '/win-predictor', label: 'Match Win Predictor', icon: <TrendingUp size={17} /> },
+      { to: '/achievements', label: 'Achievements', icon: <TrendingUp size={17} /> },
+      { to: '/private-leagues', label: 'Private Leagues', icon: <TrendingUp size={17} /> },
       { to: '/engagement', label: 'Loyalty & Communities', icon: <Trophy size={17} /> },
       { to: '/polls', label: 'Fan Polls', icon: <Vote size={17} /> },
       { to: '/directory', label: 'Clubs, Teams & Athletes', icon: <Compass size={17} /> },
@@ -77,6 +80,8 @@ export default function App() {
                 <Route path="/matches" element={<FanMatchCentrePage />} />
                 <Route path="/tickets" element={<FanTicketingPage />} />
                 <Route path="/win-predictor" element={<WinPredictorPage />} />
+                <Route path="/achievements" element={<FanAchievementsPage />} />
+                <Route path="/private-leagues" element={<PrivateFantasyLeaguesPage />} />
                 <Route path="/engagement" element={<FanEngagementPage />} />
                 <Route path="/shop" element={<MerchandiseShopPage />} />
                 <Route path="/polls" element={<FanPollsPage />} />

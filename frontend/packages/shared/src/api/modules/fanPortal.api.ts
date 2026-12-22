@@ -169,5 +169,32 @@ export function createFanPortalApi(http: AxiosInstance) {
 
     getWinPredictorIntelligence: (matchId: string) =>
       unwrap<Record<string, unknown>>(http.get(`/api/v1/fan-portal/public/win-predictor/matches/${matchId}/intelligence`)),
+
+    listMyAchievements: () =>
+      unwrap<Array<Record<string, unknown>>>(http.get('/api/v1/fan-portal/achievements')),
+
+    createPrivateLeague: (body: { name: string; description?: string; competitionId?: string; visibility?: string; maxMembers?: number }) =>
+      unwrap<Record<string, unknown>>(http.post('/api/v1/fan-portal/private-leagues', body)),
+
+    listMyPrivateLeagues: () =>
+      unwrap<Array<Record<string, unknown>>>(http.get('/api/v1/fan-portal/private-leagues')),
+
+    joinPrivateLeague: (leagueId: string, inviteCode?: string) =>
+      unwrap<Record<string, unknown>>(http.post(`/api/v1/fan-portal/private-leagues/${leagueId}/join`, { inviteCode })),
+
+    leavePrivateLeague: (leagueId: string) =>
+      unwrap<void>(http.delete(`/api/v1/fan-portal/private-leagues/${leagueId}/leave`)),
+
+    revokePrivateLeagueInvite: (leagueId: string) =>
+      unwrap<void>(http.post(`/api/v1/fan-portal/private-leagues/${leagueId}/revoke-invite`)),
+
+    listPrivateLeagueMembers: (leagueId: string) =>
+      unwrap<Array<Record<string, unknown>>>(http.get(`/api/v1/fan-portal/private-leagues/${leagueId}/members`)),
+
+    removePrivateLeagueMember: (leagueId: string, targetUserId: string) =>
+      unwrap<void>(http.delete(`/api/v1/fan-portal/private-leagues/${leagueId}/members/${targetUserId}`)),
+
+    getPrivateLeagueLeaderboard: (leagueId: string) =>
+      unwrap<Array<Record<string, unknown>>>(http.get(`/api/v1/fan-portal/private-leagues/${leagueId}/leaderboard`)),
   };
 }
