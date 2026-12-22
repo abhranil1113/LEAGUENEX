@@ -1,0 +1,32 @@
+import type { AxiosInstance } from 'axios';
+import { unwrap } from '../http';
+
+export function createReportBuilderApi(http: AxiosInstance) {
+  return {
+    listDatasets: () =>
+      unwrap<Array<Record<string, unknown>>>(http.get('/api/v1/analytics/datasets')),
+    createReport: (body: {
+      name: string;
+      description?: string;
+      datasetId: string;
+      dimensions?: string[];
+      metrics?: string[];
+      chartType?: string;
+      visibility?: string;
+    }) => unwrap<Record<string, unknown>>(http.post('/api/v1/analytics/reports', body)),
+    listReports: () =>
+      unwrap<Array<Record<string, unknown>>>(http.get('/api/v1/analytics/reports')),
+    deleteReport: (reportId: string) =>
+      unwrap<void>(http.delete(`/api/v1/analytics/reports/${reportId}`)),
+    executeReport: (reportId: string, limit = 100) =>
+      unwrap<Record<string, unknown>>(http.post(`/api/v1/analytics/reports/${reportId}/execute?limit=${limit}`)),
+    previewDataset: (datasetId: string, limit = 50) =>
+      unwrap<Array<Record<string, unknown>>>(http.post(`/api/v1/analytics/reports/preview?datasetId=${encodeURIComponent(datasetId)}&limit=${limit}`)),
+    createSchedule: (reportId: string, body: { frequency: string; exportFormat?: string; timezone?: string; recipients?: string[] }) =>
+      unwrap<Record<string, unknown>>(http.post(`/api/v1/analytics/reports/${reportId}/schedules`, body)),
+    listSchedules: () =>
+      unwrap<Array<Record<string, unknown>>>(http.get('/api/v1/analytics/schedules')),
+    compareLeagues: (leagueIds: string[]) =>
+      unwrap<Record<string, unknown>>(http.post('/api/v1/analytics/comparisons/leagues', leagueIds)),
+  };
+}
