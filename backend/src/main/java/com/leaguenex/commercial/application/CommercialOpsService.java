@@ -153,8 +153,8 @@ public class CommercialOpsService {
         BigDecimal price = jdbcTemplate.queryForObject("SELECT price FROM shop_products WHERE id = ?", BigDecimal.class, productId);
         BigDecimal total = price.multiply(BigDecimal.valueOf(quantity));
         UUID orderId = UUID.randomUUID();
-        jdbcTemplate.update("INSERT INTO shop_orders (id, user_id, total_amount, status) VALUES (?, ?, ?, 'PLACED')",
-                orderId, currentUserId(), total);
+        jdbcTemplate.update("INSERT INTO shop_orders (id, user_id, product_id, quantity, total_amount, status) VALUES (?, ?, ?, ?, ?, 'PLACED')",
+                orderId, currentUserId(), productId, quantity, total);
         return Map.of("orderId", orderId, "totalAmount", total, "status", "PLACED");
     }
 
@@ -217,6 +217,10 @@ public class CommercialOpsService {
 
     @Transactional
     public Map<String, Object> withdrawTransferListing(UUID listingId) {
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                "SELECT club_id FROM transfer_market_listings WHERE id = ? AND status = 'OPEN'", listingId);
+        if (rows.isEmpty()) throw new BadRequestException("Open transfer listing not found");
+        scopedAccessService.requireClubAccess((UUID) rows.get(0).get("club_id"));
         jdbcTemplate.update("UPDATE transfer_market_listings SET status = 'WITHDRAWN' WHERE id = ? AND status = 'OPEN'", listingId);
         return Map.of("listingId", listingId, "status", "WITHDRAWN");
     }
@@ -227,6 +231,17 @@ public class CommercialOpsService {
         if (!Set.of("ACCEPTED", "REJECTED", "COUNTERED", "WITHDRAWN").contains(norm)) {
             throw new BadRequestException("Invalid offer status: " + status);
         }
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList("""
+                SELECT o.buying_club_id, l.club_id AS selling_club_id
+                FROM transfer_market_offers o
+                JOIN transfer_market_listings l ON l.id = o.listing_id
+                WHERE o.id = ?
+                """, offerId);
+        if (rows.isEmpty()) throw new BadRequestException("Transfer offer not found");
+        UUID clubToVerify = "WITHDRAWN".equals(norm)
+                ? (UUID) rows.get(0).get("buying_club_id")
+                : (UUID) rows.get(0).get("selling_club_id");
+        scopedAccessService.requireClubAccess(clubToVerify);
         jdbcTemplate.update("UPDATE transfer_market_offers SET status = ? WHERE id = ?", norm, offerId);
         return Map.of("offerId", offerId, "status", norm);
     }
@@ -242,10 +257,15 @@ public class CommercialOpsService {
 
     @Transactional
     public Map<String, Object> cancelShopOrder(UUID orderId) {
-        int updated = jdbcTemplate.update(
-                "UPDATE shop_orders SET status = 'CANCELLED' WHERE id = ? AND user_id = ? AND status = 'PLACED'",
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                "UPDATE shop_orders SET status = 'CANCELLED' WHERE id = ? AND user_id = ? AND status = 'PLACED' RETURNING product_id, quantity",
                 orderId, currentUserId());
-        if (updated == 0) throw new BadRequestException("Order cannot be cancelled");
+        if (rows.isEmpty()) throw new BadRequestException("Order cannot be cancelled");
+        UUID productId = (UUID) rows.get(0).get("product_id");
+        Integer qty = rows.get(0).get("quantity") != null ? ((Number) rows.get(0).get("quantity")).intValue() : 0;
+        if (productId != null && qty > 0) {
+            jdbcTemplate.update("UPDATE shop_products SET stock_qty = stock_qty + ? WHERE id = ?", qty, productId);
+        }
         return Map.of("orderId", orderId, "status", "CANCELLED");
     }
 
@@ -253,6 +273,13 @@ public class CommercialOpsService {
     public Map<String, Object> activateSponsorshipContract(UUID contractId) {
         if (!scopedAccessService.isSuperAdmin() && !scopedAccessService.hasRole("LEAGUE_ADMIN")) {
             throw new ForbiddenException("Only LEAGUE_ADMIN or SUPER_ADMIN can activate contracts");
+        }
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                "SELECT league_id FROM sponsorship_contracts_v2 WHERE id = ?", contractId);
+        if (rows.isEmpty()) throw new BadRequestException("Sponsorship contract not found");
+        UUID leagueId = (UUID) rows.get(0).get("league_id");
+        if (!scopedAccessService.isSuperAdmin() && !scopedAccessService.authorizedLeagueIds().contains(leagueId)) {
+            throw new ForbiddenException("Unauthorized to activate contract for this league");
         }
         jdbcTemplate.update("UPDATE sponsorship_contracts_v2 SET status = 'ACTIVE' WHERE id = ? AND status = 'DRAFT'", contractId);
         return Map.of("contractId", contractId, "status", "ACTIVE");
