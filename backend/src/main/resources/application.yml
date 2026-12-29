@@ -19,13 +19,7 @@ spring:
     locations: classpath:db/migration
   data:
     redis:
-      host: ${REDIS_HOST:localhost}
-      port: ${REDIS_PORT:6379}
-      username: ${REDIS_USERNAME:}
-      password: ${REDIS_PASSWORD:}
-      database: ${REDIS_DATABASE:0}
-      ssl:
-        enabled: ${REDIS_SSL_ENABLED:false}
+      url: ${REDIS_URL:redis://localhost:6379}
       connect-timeout: ${REDIS_CONNECT_TIMEOUT_MS:2000}ms
       timeout: ${REDIS_COMMAND_TIMEOUT_MS:1500}ms
   kafka:

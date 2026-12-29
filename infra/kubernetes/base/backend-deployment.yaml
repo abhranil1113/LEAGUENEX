@@ -50,11 +50,11 @@ spec:
                 secretKeyRef:
                   name: leaguenex-secrets
                   key: JWT_SECRET
-            - name: REDIS_HOST
+            - name: REDIS_URL
               valueFrom:
-                configMapKeyRef:
-                  name: leaguenex-config
-                  key: REDIS_HOST
+                secretKeyRef:
+                  name: leaguenex-secrets
+                  key: REDIS_URL
             - name: KAFKA_BOOTSTRAP_SERVERS
               valueFrom:
                 configMapKeyRef:
