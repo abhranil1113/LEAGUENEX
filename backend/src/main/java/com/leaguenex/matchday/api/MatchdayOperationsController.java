@@ -125,4 +125,30 @@ public class MatchdayOperationsController {
     public ApiResponse<List<Map<String, Object>>> listIncidents(Authentication auth, @PathVariable UUID leagueId) {
         return ApiResponse.ok(service.listIncidents(auth, leagueId));
     }
+
+    @PostMapping("/staff-allocations")
+    @PreAuthorize("hasRole('SUPER_ADMIN') or hasRole('LEAGUE_ADMIN')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> allocateStaff(
+            Authentication auth, @PathVariable UUID leagueId, @RequestBody Map<String, Object> body) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(service.allocateStaff(auth, leagueId, body)));
+    }
+
+    @GetMapping("/staff-allocations")
+    @PreAuthorize("hasRole('SUPER_ADMIN') or hasRole('LEAGUE_ADMIN')")
+    public ApiResponse<List<Map<String, Object>>> listStaffAllocations(Authentication auth, @PathVariable UUID leagueId) {
+        return ApiResponse.ok(service.listStaffAllocations(auth, leagueId));
+    }
+
+    @PostMapping("/facility-inspections")
+    @PreAuthorize("hasRole('SUPER_ADMIN') or hasRole('LEAGUE_ADMIN')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> recordFacilityInspection(
+            Authentication auth, @PathVariable UUID leagueId, @RequestBody Map<String, Object> body) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(service.recordFacilityInspection(auth, leagueId, body)));
+    }
+
+    @GetMapping("/facility-inspections")
+    @PreAuthorize("hasRole('SUPER_ADMIN') or hasRole('LEAGUE_ADMIN')")
+    public ApiResponse<List<Map<String, Object>>> listFacilityInspections(Authentication auth, @PathVariable UUID leagueId) {
+        return ApiResponse.ok(service.listFacilityInspections(auth, leagueId));
+    }
 }

@@ -7,6 +7,9 @@ export function MatchdayOperationsPage() {
   const [leagueId, setLeagueId] = useState('');
   const [leagues, setLeagues] = useState<any[]>([]);
   const [personnel, setPersonnel] = useState<any[]>([]);
+  const [incidents, setIncidents] = useState<any[]>([]);
+  const [incidentDesc, setIncidentDesc] = useState('');
+  const [incidentSeverity, setIncidentSeverity] = useState('MEDIUM');
   const [summary, setSummary] = useState<Record<string, any> | null>(null);
   const [code, setCode] = useState('');
   const [fullName, setFullName] = useState('');
@@ -28,6 +31,9 @@ export function MatchdayOperationsPage() {
       .catch(() => {});
     (api as any).http?.get(`/api/v1/leagues/${leagueId}/matchday-ops/dashboard`)
       .then((r: any) => setSummary(r.data?.data || null))
+      .catch(() => {});
+    (api as any).http?.get(`/api/v1/leagues/${leagueId}/matchday-ops/incidents`)
+      .then((r: any) => setIncidents(r.data?.data || []))
       .catch(() => {});
   };
 
@@ -119,6 +125,15 @@ export function MatchdayOperationsPage() {
                 </button>
               )}
             </div>
+          </div>
+        ))}
+      </div>
+
+      <div style={{ background: '#fff', padding: 14, borderRadius: 10, border: '1px solid #e5e7eb', display: 'grid', gap: 10 }}>
+        <div style={{ fontWeight: 700 }}>Matchday Incidents ({incidents.length})</div>
+        {incidents.map((inc) => (
+          <div key={inc.id} style={{ padding: 8, borderBottom: '1px solid #f1f5f9', fontSize: 13 }}>
+            <strong>[{inc.severity}]</strong> {inc.category}: {inc.description} <span style={{ color: '#6b7280' }}>({inc.status})</span>
           </div>
         ))}
       </div>

@@ -243,4 +243,53 @@ public class MatchdayOperationsService {
                 "SELECT * FROM matchday_incidents WHERE league_id = ? ORDER BY created_at DESC LIMIT 100",
                 leagueId);
     }
+
+    @Transactional
+    public Map<String, Object> allocateStaff(Authentication auth, UUID leagueId, Map<String, Object> body) {
+        requireLeagueScope(auth, leagueId);
+        UUID matchId = UUID.fromString(String.valueOf(body.get("matchId")));
+        String staffName = String.valueOf(body.getOrDefault("staffName", "")).trim();
+        String zoneName = String.valueOf(body.getOrDefault("zoneName", "")).trim();
+        if (staffName.isEmpty() || zoneName.isEmpty()) {
+            throw new BadRequestException("staffName and zoneName are required");
+        }
+        String category = String.valueOf(body.getOrDefault("staffCategory", "USHER")).toUpperCase();
+        UUID id = UUID.randomUUID();
+        jdbcTemplate.update(
+                "INSERT INTO matchday_staff_allocations (id, league_id, match_id, staff_name, staff_category, zone_name) VALUES (?, ?, ?, ?, ?, ?)",
+                id, leagueId, matchId, staffName, category, zoneName);
+        return Map.of("id", id, "matchId", matchId, "staffName", staffName, "staffCategory", category, "status", "ASSIGNED");
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> listStaffAllocations(Authentication auth, UUID leagueId) {
+        requireLeagueScope(auth, leagueId);
+        return jdbcTemplate.queryForList(
+                "SELECT * FROM matchday_staff_allocations WHERE league_id = ? ORDER BY created_at DESC LIMIT 100",
+                leagueId);
+    }
+
+    @Transactional
+    public Map<String, Object> recordFacilityInspection(Authentication auth, UUID leagueId, Map<String, Object> body) {
+        requireLeagueScope(auth, leagueId);
+        String category = String.valueOf(body.getOrDefault("category", "")).trim();
+        if (category.isEmpty()) throw new BadRequestException("Inspection category is required");
+        String result = String.valueOf(body.getOrDefault("result", "PASS")).toUpperCase();
+        String severity = String.valueOf(body.getOrDefault("severity", "LOW")).toUpperCase();
+        UUID venueId = body.get("venueId") != null ? UUID.fromString(String.valueOf(body.get("venueId"))) : null;
+        UUID matchId = body.get("matchId") != null ? UUID.fromString(String.valueOf(body.get("matchId"))) : null;
+        UUID id = UUID.randomUUID();
+        jdbcTemplate.update(
+                "INSERT INTO facility_inspections (id, league_id, venue_id, match_id, category, result, severity, findings) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                id, leagueId, venueId, matchId, category, result, severity, body.get("findings"));
+        return Map.of("id", id, "category", category, "result", result, "severity", severity);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> listFacilityInspections(Authentication auth, UUID leagueId) {
+        requireLeagueScope(auth, leagueId);
+        return jdbcTemplate.queryForList(
+                "SELECT * FROM facility_inspections WHERE league_id = ? ORDER BY inspected_at DESC LIMIT 100",
+                leagueId);
+    }
 }
