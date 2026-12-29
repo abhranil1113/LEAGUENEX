@@ -148,17 +148,30 @@ export function FanMatchCentrePage() {
   const [matches, setMatches] = useState<any[]>([]);
   const [statusFilter, setStatusFilter] = useState('');
   const [selected, setSelected] = useState<Record<string, unknown> | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
 
   const load = () => {
+    setLoading(true);
+    setError(null);
     api.fanPortal.listPublicMatches({ status: statusFilter || undefined, size: 20 })
       .then((r: any) => setMatches(Array.isArray(r) ? r : r?.content || []))
-      .catch(() => {});
+      .catch((err: any) => setError(err?.message || 'Failed to load matches'))
+      .finally(() => setLoading(false));
   };
 
   useEffect(() => { load(); }, [statusFilter]);
 
   const openDetail = (id: string) => {
-    api.fanPortal.getPublicMatchDetail(id).then(setSelected).catch(() => {});
+    if (detailLoading) return;
+    setDetailLoading(true);
+    setDetailError(null);
+    api.fanPortal.getPublicMatchDetail(id)
+      .then(setSelected)
+      .catch((err: any) => setDetailError(err?.message || 'Failed to load match details'))
+      .finally(() => setDetailLoading(false));
   };
 
   return (
@@ -173,6 +186,20 @@ export function FanMatchCentrePage() {
           <option value="COMPLETED">COMPLETED</option>
         </select>
       </div>
+
+      {loading && <div style={{ padding: 14, background: '#f9fafb', borderRadius: 10 }}>Loading matches...</div>}
+      {error && (
+        <div style={{ padding: 14, background: '#fef2f2', color: '#991b1b', borderRadius: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span>{error}</span>
+          <button onClick={load} style={{ padding: '6px 12px', borderRadius: 6, border: '1px solid #fca5a5', background: '#fff', cursor: 'pointer' }}>Retry</button>
+        </div>
+      )}
+      {!loading && !error && matches.length === 0 && (
+        <div style={{ padding: 14, background: '#f9fafb', color: '#6b7280', borderRadius: 10 }}>No matches found.</div>
+      )}
+      {detailError && (
+        <div style={{ padding: 12, background: '#fef2f2', color: '#991b1b', borderRadius: 8 }}>{detailError}</div>
+      )}
 
       <div style={{ display: 'grid', gap: 10 }}>
         {matches.map((m) => (
@@ -192,7 +219,48 @@ export function FanMatchCentrePage() {
             <h3 style={{ marginTop: 0 }}>Match Details</h3>
             <button onClick={() => setSelected(null)} style={{ border: 'none', background: 'transparent', cursor: 'pointer', fontWeight: 600 }}>Close</button>
           </div>
-          <pre style={{ fontSize: 12, overflowX: 'auto' }}>{JSON.stringify(selected, null, 2)}</pre>
+          {(() => {
+            const matchObj = (selected as any).match || selected;
+            const eventsList = Array.isArray((selected as any).events) ? (selected as any).events : [];
+            return (
+              <div style={{ display: 'grid', gap: 12 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                  <div>
+                    <div style={{ fontSize: 16, fontWeight: 700 }}>
+                      {matchObj.homeTeamName || 'Home'} vs {matchObj.awayTeamName || 'Away'}
+                    </div>
+                    <div style={{ fontSize: 13, color: '#4b5563' }}>
+                      {matchObj.competitionName || 'Competition'}
+                      {matchObj.venueName ? ` • ${matchObj.venueName}` : ''}
+                      {matchObj.scheduledStart ? ` • ${new Date(matchObj.scheduledStart).toLocaleString()}` : ''}
+                    </div>
+                  </div>
+                  <div style={{ textAlign: 'right' }}>
+                    <div style={{ fontSize: 22, fontWeight: 700 }}>
+                      {matchObj.homeScore ?? '-'} : {matchObj.awayScore ?? '-'}
+                    </div>
+                    <span style={{ fontSize: 12, fontWeight: 600, color: '#6d28d9' }}>{matchObj.status || 'SCHEDULED'}</span>
+                  </div>
+                </div>
+                <div>
+                  <h4 style={{ margin: '4px 0 8px', fontSize: 14 }}>Match Events</h4>
+                  {eventsList.length === 0 ? (
+                    <div style={{ fontSize: 13, color: '#6b7280' }}>No match events recorded yet.</div>
+                  ) : (
+                    <ul style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 4, fontSize: 13 }}>
+                      {eventsList.map((ev: any, idx: number) => (
+                        <li key={ev.id || idx}>
+                          <strong>{ev.minute != null ? `${ev.minute}'` : ''}</strong> {ev.eventType || ev.type || 'Event'}
+                          {ev.playerName ? ` — ${ev.playerName}` : ''}
+                          {ev.description ? ` (${ev.description})` : ''}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
         </div>
       )}
     </div>
@@ -204,18 +272,30 @@ export function FanPollsPage() {
   const [polls, setPolls] = useState<any[]>([]);
   const [selectedPoll, setSelectedPoll] = useState<any | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [voting, setVoting] = useState(false);
 
   const load = () => {
-    api.fanPortal.listPublicPolls({ size: 20 }).then((r: any) => setPolls(Array.isArray(r) ? r : r?.content || [])).catch(() => {});
+    setLoading(true);
+    setError(null);
+    api.fanPortal.listPublicPolls({ size: 20 })
+      .then((r: any) => setPolls(Array.isArray(r) ? r : r?.content || []))
+      .catch((err: any) => setError(err?.message || 'Failed to load polls'))
+      .finally(() => setLoading(false));
   };
 
   useEffect(() => { load(); }, []);
 
   const openPoll = (pollId: string) => {
-    api.fanPortal.getPublicPoll(pollId).then(setSelectedPoll).catch(() => {});
+    api.fanPortal.getPublicPoll(pollId)
+      .then(setSelectedPoll)
+      .catch((err: any) => setMsg(err?.message || 'Failed to load poll details'));
   };
 
   const vote = async (pollId: string, optionId: string, questionId: string) => {
+    if (voting) return;
+    setVoting(true);
     setMsg(null);
     try {
       await api.fanPortal.votePoll(pollId, { optionId, questionId });
@@ -223,12 +303,24 @@ export function FanPollsPage() {
       openPoll(pollId);
     } catch (err: any) {
       setMsg(err?.message || 'Vote failed');
+    } finally {
+      setVoting(false);
     }
   };
 
   return (
     <div style={{ display: 'grid', gap: 16 }}>
       <h2 style={{ margin: 0 }}>Fan Polls</h2>
+      {loading && <div style={{ padding: 14, background: '#f9fafb', borderRadius: 10 }}>Loading polls...</div>}
+      {error && (
+        <div style={{ padding: 14, background: '#fef2f2', color: '#991b1b', borderRadius: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span>{error}</span>
+          <button onClick={load} style={{ padding: '6px 12px', borderRadius: 6, border: '1px solid #fca5a5', background: '#fff', cursor: 'pointer' }}>Retry</button>
+        </div>
+      )}
+      {!loading && !error && polls.length === 0 && (
+        <div style={{ padding: 14, background: '#f9fafb', color: '#6b7280', borderRadius: 10 }}>No polls available.</div>
+      )}
       {msg && <div style={{ padding: 10, background: '#eff6ff', color: '#1e40af', borderRadius: 8 }}>{msg}</div>}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 12 }}>
         {polls.map((p) => (

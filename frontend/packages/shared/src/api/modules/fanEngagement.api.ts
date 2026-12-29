@@ -1,4 +1,5 @@
 import type { AxiosInstance } from 'axios';
+import type { PageResponse } from '../../types/common';
 import { unwrap } from '../http';
 
 export function createFanEngagementApi(http: AxiosInstance) {
@@ -15,5 +16,11 @@ export function createFanEngagementApi(http: AxiosInstance) {
       unwrap<Array<Record<string, unknown>>>(http.get(`/api/v1/fan-engagement/communities/${communityId}/posts`)),
     createCommunityPost: (communityId: string, body: { title: string; body: string }) =>
       unwrap<Record<string, unknown>>(http.post(`/api/v1/fan-engagement/communities/${communityId}/posts`, body)),
+    reportPost: (postId: string, body: { reason: string; description?: string }) =>
+      unwrap<Record<string, unknown>>(http.post(`/api/v1/fan-engagement/communities/posts/${postId}/report`, body)),
+    listModerationReports: (params?: { status?: string; page?: number; size?: number }) =>
+      unwrap<PageResponse<Record<string, unknown>>>(http.get('/api/v1/fan-engagement/moderation/reports', { params })),
+    moderateReport: (reportId: string, body: { status: 'UNDER_REVIEW' | 'RESOLVED' | 'DISMISSED'; moderationNote?: string }) =>
+      unwrap<Record<string, unknown>>(http.patch(`/api/v1/fan-engagement/moderation/reports/${reportId}`, body)),
   };
 }

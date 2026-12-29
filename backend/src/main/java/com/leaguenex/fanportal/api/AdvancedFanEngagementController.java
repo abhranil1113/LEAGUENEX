@@ -110,4 +110,31 @@ public class AdvancedFanEngagementController {
             @RequestBody Map<String, String> body) {
         return ResponseEntity.ok(ApiResponse.ok(service.moderatePost(postId, body.get("status"))));
     }
+
+    @PostMapping("/communities/posts/{postId}/report")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> reportPost(
+            @PathVariable UUID postId,
+            @RequestBody Map<String, String> body) {
+        return ResponseEntity.ok(ApiResponse.ok(service.reportPost(
+                postId, body.get("reason"), body.get("description"))));
+    }
+
+    @GetMapping("/moderation/reports")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','LEAGUE_ADMIN')")
+    public ResponseEntity<ApiResponse<com.leaguenex.common.api.PageResponse<Map<String, Object>>>> listModerationReports(
+            @RequestParam(required = false) String status,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ResponseEntity.ok(ApiResponse.ok(service.listModerationReports(status, page, size)));
+    }
+
+    @PatchMapping("/moderation/reports/{reportId}")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','LEAGUE_ADMIN')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> moderateReport(
+            @PathVariable UUID reportId,
+            @RequestBody Map<String, String> body) {
+        return ResponseEntity.ok(ApiResponse.ok(service.moderateReport(
+                reportId, body.get("status"), body.get("moderationNote"))));
+    }
 }

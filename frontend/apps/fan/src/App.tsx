@@ -1,6 +1,6 @@
 import React from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { Compass, LayoutDashboard, Radio, Search, Ticket, TrendingUp, Trophy, User, Vote } from 'lucide-react';
+import { Compass, LayoutDashboard, Radio, Search, ShoppingBag, Ticket, TrendingUp, Trophy, User, Vote } from 'lucide-react';
 import {
   AuthProvider,
   ForgotPasswordPage,
@@ -43,6 +43,7 @@ const NAV_GROUPS: NavGroup[] = [
       { to: '/', label: 'Fan Hub', icon: <LayoutDashboard size={17} /> },
       { to: '/matches', label: 'Match Centre', icon: <Radio size={17} /> },
       { to: '/tickets', label: 'Match Tickets', icon: <Ticket size={17} /> },
+      { to: '/shop', label: 'Merchandise Shop', icon: <ShoppingBag size={17} /> },
       { to: '/win-predictor', label: 'Match Win Predictor', icon: <TrendingUp size={17} /> },
       { to: '/achievements', label: 'Achievements', icon: <TrendingUp size={17} /> },
       { to: '/private-leagues', label: 'Private Leagues', icon: <TrendingUp size={17} /> },

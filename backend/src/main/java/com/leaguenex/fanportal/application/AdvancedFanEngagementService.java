@@ -193,4 +193,98 @@ public class AdvancedFanEngagementService {
         jdbcTemplate.update("UPDATE fan_community_posts SET status = ? WHERE id = ?", norm, postId);
         return Map.of("postId", postId, "status", norm);
     }
+
+    @Transactional
+    public Map<String, Object> reportPost(UUID postId, String reason, String description) {
+        UUID reporterId = currentUserId();
+        String normReason = reason == null ? "" : reason.trim().toUpperCase();
+        if (!Set.of("SPAM", "HARASSMENT", "HATE_SPEECH", "MISINFORMATION", "INAPPROPRIATE", "OTHER").contains(normReason)) {
+            throw new BadRequestException("Invalid report reason: " + reason);
+        }
+        if (description != null && description.length() > 1000) {
+            throw new BadRequestException("Report description must not exceed 1000 characters");
+        }
+        Long postExists = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM fan_community_posts WHERE id = ?",
+                Long.class, postId);
+        if (postExists == null || postExists == 0) {
+            throw new com.leaguenex.common.exception.ResourceNotFoundException("Community post not found: " + postId);
+        }
+        Long existing = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM fan_post_reports WHERE post_id = ? AND reporter_user_id = ?",
+                Long.class, postId, reporterId);
+        if (existing != null && existing > 0) {
+            throw new com.leaguenex.common.exception.ConflictException("You have already reported this post");
+        }
+        UUID reportId = UUID.randomUUID();
+        try {
+            jdbcTemplate.update(
+                    "INSERT INTO fan_post_reports (id, post_id, reporter_user_id, reason, description, status) VALUES (?, ?, ?, ?, ?, 'PENDING')",
+                    reportId, postId, reporterId, normReason, description);
+        } catch (org.springframework.dao.DataIntegrityViolationException ex) {
+            throw new com.leaguenex.common.exception.ConflictException("You have already reported this post");
+        }
+        return Map.of("id", reportId, "postId", postId, "reason", normReason, "status", "PENDING");
+    }
+
+    @Transactional(readOnly = true)
+    public com.leaguenex.common.api.PageResponse<Map<String, Object>> listModerationReports(String status, int page, int size) {
+        if (!scopedAccessService.isSuperAdmin() && !scopedAccessService.hasRole("LEAGUE_ADMIN")) {
+            throw new ForbiddenException("Only moderators or administrators can view abuse reports");
+        }
+        int safePage = com.leaguenex.common.api.PaginationUtils.safePage(page);
+        int safeSize = com.leaguenex.common.api.PaginationUtils.safeSize(size);
+        String normStatus = (status == null || status.isBlank()) ? null : status.trim().toUpperCase();
+        Long total = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM fan_post_reports WHERE (?::text IS NULL OR status = ?)",
+                Long.class, normStatus, normStatus);
+        long totalElements = total != null ? total : 0L;
+        List<Map<String, Object>> content = jdbcTemplate.queryForList(
+                "SELECT r.id, r.post_id, r.reason, r.description, r.status, r.moderation_note, r.resolved_at, r.created_at " +
+                        "FROM fan_post_reports r WHERE (?::text IS NULL OR r.status = ?) " +
+                        "ORDER BY r.created_at DESC, r.id DESC LIMIT ? OFFSET ?",
+                normStatus, normStatus, safeSize, (long) safePage * safeSize);
+        int totalPages = totalElements == 0 ? 0 : (int) Math.ceil((double) totalElements / safeSize);
+        boolean first = safePage == 0;
+        boolean last = totalPages == 0 || safePage >= totalPages - 1;
+        return new com.leaguenex.common.api.PageResponse<>(
+                content, safePage, safeSize, totalElements, totalPages,
+                first, last, !last && totalPages > 0, safePage > 0 && totalPages > 0);
+    }
+
+    @Transactional
+    public Map<String, Object> moderateReport(UUID reportId, String status, String moderationNote) {
+        if (!scopedAccessService.isSuperAdmin() && !scopedAccessService.hasRole("LEAGUE_ADMIN")) {
+            throw new ForbiddenException("Only moderators or administrators can update abuse reports");
+        }
+        String norm = status == null ? "" : status.trim().toUpperCase();
+        if (!Set.of("UNDER_REVIEW", "RESOLVED", "DISMISSED").contains(norm)) {
+            throw new BadRequestException("Invalid report status: " + status);
+        }
+        if (moderationNote != null && moderationNote.length() > 1000) {
+            throw new BadRequestException("Moderation note must not exceed 1000 characters");
+        }
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                "SELECT status FROM fan_post_reports WHERE id = ?", reportId);
+        if (rows.isEmpty()) {
+            throw new com.leaguenex.common.exception.ResourceNotFoundException("Report not found: " + reportId);
+        }
+        String currentStatus = String.valueOf(rows.get(0).get("status"));
+        boolean validTransition = ("PENDING".equals(currentStatus) && Set.of("UNDER_REVIEW", "RESOLVED", "DISMISSED").contains(norm))
+                || ("UNDER_REVIEW".equals(currentStatus) && Set.of("RESOLVED", "DISMISSED").contains(norm));
+        if (!validTransition) {
+            throw new com.leaguenex.common.exception.BusinessRuleException(
+                    "Invalid report status transition from " + currentStatus + " to " + norm);
+        }
+        UUID moderatorId = currentUserId();
+        int updated = jdbcTemplate.update(
+                "UPDATE fan_post_reports SET status = ?, moderator_user_id = ?, moderation_note = ?, " +
+                        "resolved_at = CASE WHEN ? IN ('RESOLVED', 'DISMISSED') THEN now() ELSE resolved_at END, updated_at = now() " +
+                        "WHERE id = ? AND status = ?",
+                norm, moderatorId, moderationNote, norm, reportId, currentStatus);
+        if (updated == 0) {
+            throw new com.leaguenex.common.exception.ConflictException("Report status was concurrently modified");
+        }
+        return Map.of("reportId", reportId, "status", norm, "moderatorUserId", moderatorId);
+    }
 }
