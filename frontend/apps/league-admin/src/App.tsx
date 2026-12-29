@@ -1,6 +1,7 @@
 import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { MatchdayOperationsPage } from './pages/MatchdayOperationsPage';
+import { OfficiatingCompliancePage, ClubOperationsPage } from '@leaguenex/shared';
 import { Bell, Calendar, LayoutDashboard, MapPin, Radio, Search, Trophy, User } from 'lucide-react';
 import {
   AuthProvider,
@@ -108,6 +109,8 @@ export function App() {
           <Route path="/intelligence" element={<PortalFrame><IntelligenceSuitePage /></PortalFrame>} />
           <Route path="/bi-reports" element={<PortalFrame><ReportBuilderPage /></PortalFrame>} />
           <Route path="/matchday-ops" element={<PortalFrame><MatchdayOperationsPage /></PortalFrame>} />
+          <Route path="/officiating-compliance" element={<PortalFrame><OfficiatingCompliancePage mode="LEAGUE_ADMIN" /></PortalFrame>} />
+          <Route path="/club-operations" element={<PortalFrame><ClubOperationsPage mode="LEAGUE_ADMIN" /></PortalFrame>} />
           <Route path="/live-scorecard" element={<PortalFrame><LiveScorecardPage /></PortalFrame>} />
           <Route path="/communication" element={<PortalFrame><TeamCommunicationPage /></PortalFrame>} />
           <Route path="/performance-points" element={<PortalFrame><PerformancePointsPage /></PortalFrame>} />

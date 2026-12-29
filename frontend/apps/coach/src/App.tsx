@@ -1,5 +1,6 @@
 import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { SquadRosterPage } from '@leaguenex/shared';
 import { Bell, LayoutDashboard, Radio, Search, Trophy, User, Users } from 'lucide-react';
 import {
   AuthProvider,
@@ -95,6 +96,7 @@ export function App() {
           <Route path="/performance-points" element={<PortalFrame><PerformancePointsPage /></PortalFrame>} />
           <Route path="/hub" element={<PortalFrame><PlatformHubPage /></PortalFrame>} />
           <Route path="/roster" element={<PortalFrame><CoachRosterPage /></PortalFrame>} />
+          <Route path="/squad-roster" element={<PortalFrame><SquadRosterPage /></PortalFrame>} />
           <Route path="/training-attendance" element={<PortalFrame><TrainingAttendancePage mode="COACH" /></PortalFrame>} />
           <Route path="/tactics/planner" element={<PortalFrame><TacticalPlannerPage /></PortalFrame>} />
           <Route path="/matches" element={<PortalFrame><MatchLiveConsolePage /></PortalFrame>} />

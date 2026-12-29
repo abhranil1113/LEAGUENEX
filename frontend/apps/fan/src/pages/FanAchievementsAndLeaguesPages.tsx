@@ -5,14 +5,39 @@ import { Award, Plus, Trophy, Users } from 'lucide-react';
 export function FanAchievementsPage() {
   const { api } = useAuth();
   const [items, setItems] = useState<any[]>([]);
+  const [timeline, setTimeline] = useState<any[]>([]);
+  const [referrerId, setReferrerId] = useState('');
+  const [referralCode, setReferralCode] = useState('');
+  const [refMsg, setRefMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
+  const loadAll = () => {
     api.fanPortal.listMyAchievements()
       .then((res) => setItems(Array.isArray(res) ? res : []))
       .catch(() => setItems([]))
       .finally(() => setLoading(false));
+    api.fanPortal.getActivityTimeline()
+      .then((res) => setTimeline(Array.isArray(res) ? res : []))
+      .catch(() => setTimeline([]));
+  };
+
+  useEffect(() => {
+    loadAll();
   }, []);
+
+  const claim = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setRefMsg(null);
+    try {
+      await api.fanPortal.claimReferral(referrerId.trim(), referralCode.trim());
+      setReferrerId('');
+      setReferralCode('');
+      setRefMsg('Referral claimed!');
+      loadAll();
+    } catch (err: any) {
+      setRefMsg(err?.response?.data?.message || err?.message || 'Referral claim failed');
+    }
+  };
 
   return (
     <div style={{ display: 'grid', gap: 16 }}>
@@ -32,6 +57,23 @@ export function FanAchievementsPage() {
           ))}
         </div>
       )}
+
+      <form onSubmit={claim} style={{ background: '#fff', padding: 14, borderRadius: 10, border: '1px solid #e5e7eb', display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <strong style={{ fontSize: 13 }}>Claim Referral:</strong>
+        <input value={referrerId} onChange={(e) => setReferrerId(e.target.value)} placeholder="Referrer User ID (UUID)" required style={{ padding: 6, borderRadius: 6, border: '1px solid #d1d5db' }} />
+        <input value={referralCode} onChange={(e) => setReferralCode(e.target.value)} placeholder="Referral Code" required style={{ padding: 6, borderRadius: 6, border: '1px solid #d1d5db' }} />
+        <button type="submit" style={{ padding: '6px 12px', borderRadius: 6, border: 'none', background: '#7c3aed', color: '#fff', fontWeight: 600, cursor: 'pointer' }}>Claim</button>
+        {refMsg && <span style={{ fontSize: 12, color: '#5b21b6' }}>{refMsg}</span>}
+      </form>
+
+      <div style={{ background: '#fff', padding: 14, borderRadius: 10, border: '1px solid #e5e7eb' }}>
+        <div style={{ fontWeight: 700, marginBottom: 8 }}>My Activity Timeline ({timeline.length})</div>
+        {timeline.length === 0 ? <p style={{ color: '#6b7280', fontSize: 13 }}>No recent activity.</p> : timeline.map((ev, i) => (
+          <div key={i} style={{ fontSize: 13, padding: '4px 0', borderBottom: '1px solid #f1f5f9' }}>
+            <strong>{ev.activity_type}</strong>: {ev.reference} <span style={{ color: '#6b7280' }}>({ev.occurred_at})</span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

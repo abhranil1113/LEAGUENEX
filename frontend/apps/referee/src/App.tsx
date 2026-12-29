@@ -1,5 +1,6 @@
 import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { OfficiatingCompliancePage } from '@leaguenex/shared';
 import { Bell, LayoutDashboard, Radio, ShieldAlert, User } from 'lucide-react';
 import {
   AuthProvider,
@@ -90,6 +91,7 @@ export function App() {
           <Route path="/live-matches" element={<PortalFrame><MatchLiveConsolePage /></PortalFrame>} />
           <Route path="/discipline" element={<PortalFrame><RefereeDisciplinePage /></PortalFrame>} />
           <Route path="/referees/ops" element={<PortalFrame><RefereeOpsPage mode="REFEREE" /></PortalFrame>} />
+          <Route path="/officiating-compliance" element={<PortalFrame><OfficiatingCompliancePage mode="REFEREE" /></PortalFrame>} />
 
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

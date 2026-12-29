@@ -32,5 +32,11 @@ export function createReportBuilderApi(http: AxiosInstance) {
       unwrap<Array<Record<string, unknown>>>(http.get('/api/v1/analytics/schedules')),
     compareLeagues: (leagueIds: string[]) =>
       unwrap<Record<string, unknown>>(http.post('/api/v1/analytics/comparisons/leagues', leagueIds)),
+    compareClubs: (clubIds: string[]) =>
+      unwrap<Record<string, unknown>>(http.post('/api/v1/analytics/comparisons/clubs', clubIds)),
+    forecastAttendance: (venueId: string) =>
+      unwrap<Record<string, unknown>>(http.get(`/api/v1/analytics/attendance/forecast?venueId=${encodeURIComponent(venueId)}`)),
+    detectAnomalies: (leagueId: string) =>
+      unwrap<Array<Record<string, unknown>>>(http.get(`/api/v1/analytics/anomalies?leagueId=${encodeURIComponent(leagueId)}`)),
   };
 }

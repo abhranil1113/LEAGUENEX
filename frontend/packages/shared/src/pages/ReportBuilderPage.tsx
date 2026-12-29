@@ -17,6 +17,12 @@ export function ReportBuilderPage() {
   const [name, setName] = useState('');
   const [chartType, setChartType] = useState('TABLE');
   const [execution, setExecution] = useState<any | null>(null);
+  const [venueId, setVenueId] = useState('');
+  const [forecast, setForecast] = useState<any | null>(null);
+  const [clubIdsInput, setClubIdsInput] = useState('');
+  const [clubComparison, setClubComparison] = useState<any | null>(null);
+  const [anomalyLeagueId, setAnomalyLeagueId] = useState('');
+  const [anomalies, setAnomalies] = useState<any[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = () => {
@@ -202,6 +208,50 @@ export function ReportBuilderPage() {
             <Plus size={14} /> Save Report
           </button>
         </form>
+      </div>
+
+      {/* ATTENDANCE FORECAST, CLUB COMPARISON & ANOMALY DETECTION */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 14 }}>
+        <div style={{ background: '#fff', padding: 14, borderRadius: 10, border: '1px solid #e5e7eb', display: 'grid', gap: 8 }}>
+          <div style={{ fontWeight: 700 }}>Attendance Forecast</div>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <input value={venueId} onChange={(e) => setVenueId(e.target.value)} placeholder="Venue ID (UUID)" style={{ padding: 6, borderRadius: 6, border: '1px solid #d1d5db', flex: 1 }} />
+            <button type="button" onClick={() => (api as any).http.get(`/api/v1/analytics/attendance/forecast?venueId=${encodeURIComponent(venueId.trim())}`).then((r: any) => setForecast(r.data?.data || null)).catch((e: any) => setError(e?.response?.data?.message || 'Forecast failed'))} style={{ padding: '6px 12px', borderRadius: 6, border: 'none', background: '#2563eb', color: '#fff', cursor: 'pointer' }}>Forecast</button>
+          </div>
+          {forecast && (
+            <div style={{ fontSize: 13 }}>
+              {forecast.insufficientData ? (
+                <span style={{ color: '#b45309' }}>Insufficient historical data ({forecast.sampleSize} matches)</span>
+              ) : (
+                <span>Predicted: <strong>{forecast.predictedAttendance}</strong> ({forecast.sampleSize} matches, {forecast.method})</span>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div style={{ background: '#fff', padding: 14, borderRadius: 10, border: '1px solid #e5e7eb', display: 'grid', gap: 8 }}>
+          <div style={{ fontWeight: 700 }}>Club Performance Comparison</div>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <input value={clubIdsInput} onChange={(e) => setClubIdsInput(e.target.value)} placeholder="Club IDs (comma-separated UUIDs)" style={{ padding: 6, borderRadius: 6, border: '1px solid #d1d5db', flex: 1 }} />
+            <button type="button" onClick={() => (api as any).http.post('/api/v1/analytics/comparisons/clubs', clubIdsInput.split(',').map((s) => s.trim()).filter(Boolean)).then((r: any) => setClubComparison(r.data?.data || null)).catch((e: any) => setError(e?.response?.data?.message || 'Comparison failed'))} style={{ padding: '6px 12px', borderRadius: 6, border: 'none', background: '#0f172a', color: '#fff', cursor: 'pointer' }}>Compare</button>
+          </div>
+          {clubComparison?.clubs && clubComparison.clubs.map((c: any) => (
+            <div key={c.club_id} style={{ fontSize: 13 }}>
+              <strong>{c.club_name}</strong>: {c.played}P {c.won}W {c.drawn}D {c.lost}L — <strong>{c.points} pts</strong>
+            </div>
+          ))}
+        </div>
+
+        <div style={{ background: '#fff', padding: 14, borderRadius: 10, border: '1px solid #e5e7eb', display: 'grid', gap: 8 }}>
+          <div style={{ fontWeight: 700 }}>Anomaly Detection</div>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <input value={anomalyLeagueId} onChange={(e) => setAnomalyLeagueId(e.target.value)} placeholder="League ID (UUID)" style={{ padding: 6, borderRadius: 6, border: '1px solid #d1d5db', flex: 1 }} />
+            <button type="button" onClick={() => (api as any).http.get(`/api/v1/analytics/anomalies?leagueId=${encodeURIComponent(anomalyLeagueId.trim())}`).then((r: any) => setAnomalies(r.data?.data || [])).catch((e: any) => setError(e?.response?.data?.message || 'Anomaly check failed'))} style={{ padding: '6px 12px', borderRadius: 6, border: 'none', background: '#dc2626', color: '#fff', cursor: 'pointer' }}>Scan</button>
+          </div>
+          {anomalies !== null && (anomalies.length === 0 ? <span style={{ fontSize: 13, color: '#16a34a' }}>No anomalies detected.</span> : anomalies.map((a, i) => (
+            <div key={i} style={{ fontSize: 13, color: '#991b1b' }}><strong>[{a.severity}]</strong> {a.type}: {a.description}</div>
+          )))}
+        </div>
       </div>
 
       {/* SAVED REPORTS */}

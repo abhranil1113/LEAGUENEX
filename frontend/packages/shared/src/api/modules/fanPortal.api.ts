@@ -196,5 +196,11 @@ export function createFanPortalApi(http: AxiosInstance) {
 
     getPrivateLeagueLeaderboard: (leagueId: string) =>
       unwrap<Array<Record<string, unknown>>>(http.get(`/api/v1/fan-portal/private-leagues/${leagueId}/leaderboard`)),
+
+    claimReferral: (referrerUserId: string, referralCode: string) =>
+      unwrap<Record<string, unknown>>(http.post('/api/v1/fan-portal/referrals/claim', { referrerUserId, referralCode })),
+
+    getActivityTimeline: () =>
+      unwrap<Array<Record<string, unknown>>>(http.get('/api/v1/fan-portal/activity-timeline')),
   };
 }
