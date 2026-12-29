@@ -72,4 +72,17 @@ public class FanEngagementExtensionController {
     public ApiResponse<List<Map<String, Object>>> getPrivateLeaderboard(Authentication auth, @PathVariable UUID leagueId) {
         return ApiResponse.ok(service.getPrivateLeaderboard(auth, leagueId));
     }
+
+    @PostMapping("/referrals/claim")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> claimReferral(
+            Authentication auth, @RequestBody Map<String, String> body) {
+        UUID referrerId = UUID.fromString(String.valueOf(body.get("referrerUserId")));
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.ok(service.claimReferral(auth, referrerId, body.get("referralCode"))));
+    }
+
+    @GetMapping("/activity-timeline")
+    public ApiResponse<List<Map<String, Object>>> getActivityTimeline(Authentication auth) {
+        return ApiResponse.ok(service.getMyActivityTimeline(auth));
+    }
 }

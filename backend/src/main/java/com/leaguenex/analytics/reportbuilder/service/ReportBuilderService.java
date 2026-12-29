@@ -301,6 +301,75 @@ public class ReportBuilderService {
         return Map.of("leagues", rows, "count", rows.size());
     }
 
+    @Transactional(readOnly = true)
+    public Map<String, Object> forecastAttendance(Authentication auth, UUID venueId) {
+        scopedAccessService.currentUserId(auth);
+        List<Map<String, Object>> history = jdbcTemplate.queryForList(
+                """
+                SELECT tb.match_id, COUNT(tbs.id) AS seats_sold
+                FROM ticket_bookings tb
+                JOIN ticket_booking_seats tbs ON tbs.booking_id = tb.id
+                JOIN matches m ON m.id = tb.match_id
+                JOIN fixtures f ON f.id = m.fixture_id
+                WHERE tb.booking_status = 'CONFIRMED' AND f.venue_id = ?
+                GROUP BY tb.match_id
+                ORDER BY MAX(tb.created_at) DESC
+                LIMIT 20
+                """, venueId);
+        if (history.size() < 3) {
+            return Map.of("venueId", venueId, "insufficientData", true, "sampleSize", history.size(), "method", "baseline-moving-average-v1");
+        }
+        double avg = history.stream().mapToLong(r -> ((Number) r.get("seats_sold")).longValue()).average().orElse(0.0);
+        return Map.of("venueId", venueId, "insufficientData", false, "sampleSize", history.size(),
+                "predictedAttendance", Math.round(avg), "method", "baseline-moving-average-v1");
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> compareClubs(Authentication auth, List<UUID> clubIds) {
+        UUID userId = scopedAccessService.currentUserId(auth);
+        if (clubIds == null || clubIds.isEmpty()) {
+            throw new BadRequestException("At least one clubId is required");
+        }
+        if (!scopedAccessService.isSuperAdmin(userId)) {
+            for (UUID cid : clubIds) {
+                scopedAccessService.requireClubAccess(cid);
+            }
+        }
+        String placeholders = String.join(",", Collections.nCopies(clubIds.size(), "?"));
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                """
+                SELECT c.id AS club_id, c.name AS club_name,
+                       COALESCE(SUM(s.played), 0) AS played,
+                       COALESCE(SUM(s.won), 0) AS won,
+                       COALESCE(SUM(s.drawn), 0) AS drawn,
+                       COALESCE(SUM(s.lost), 0) AS lost,
+                       COALESCE(SUM(s.points), 0) AS points
+                FROM clubs c
+                LEFT JOIN teams t ON t.club_id = c.id
+                LEFT JOIN standings s ON s.team_id = t.id
+                WHERE c.id IN (%s)
+                GROUP BY c.id, c.name
+                """.formatted(placeholders), clubIds.toArray());
+        return Map.of("clubs", rows, "count", rows.size());
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> detectAnomalies(Authentication auth, UUID leagueId) {
+        UUID userId = scopedAccessService.currentUserId(auth);
+        if (!scopedAccessService.isSuperAdmin(userId) && !scopedAccessService.authorizedLeagueIds().contains(leagueId)) {
+            throw new com.leaguenex.common.exception.ForbiddenException("Unauthorized league for anomaly detection");
+        }
+        List<Map<String, Object>> anomalies = new ArrayList<>();
+        Integer criticalIncidents = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM matchday_incidents WHERE league_id = ? AND severity = 'CRITICAL' AND status <> 'CLOSED'",
+                Integer.class, leagueId);
+        if (criticalIncidents != null && criticalIncidents >= 3) {
+            anomalies.add(Map.of("type", "INCIDENT_SPIKE", "severity", "HIGH",
+                    "description", criticalIncidents + " open critical matchday incidents detected"));
+        }
+        return anomalies;
+    }
+
     public Double evaluateFormula(String expression, Map<String, Object> row) {
         if (expression == null || expression.isBlank() || expression.length() > 120) {
             throw new BadRequestException("Invalid formula expression");

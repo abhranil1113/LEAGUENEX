@@ -116,4 +116,25 @@ public class ReportBuilderController {
             Authentication auth, @RequestBody List<UUID> leagueIds) {
         return ApiResponse.ok(service.compareLeagues(auth, leagueIds));
     }
+
+    @PostMapping("/comparisons/clubs")
+    @PreAuthorize("hasAuthority('ANALYTICS_READ') or hasRole('SUPER_ADMIN') or hasRole('LEAGUE_ADMIN') or hasRole('CLUB_ADMIN')")
+    public ApiResponse<Map<String, Object>> compareClubs(
+            Authentication auth, @RequestBody List<UUID> clubIds) {
+        return ApiResponse.ok(service.compareClubs(auth, clubIds));
+    }
+
+    @GetMapping("/attendance/forecast")
+    @PreAuthorize("hasAuthority('ANALYTICS_READ') or hasRole('SUPER_ADMIN') or hasRole('LEAGUE_ADMIN')")
+    public ApiResponse<Map<String, Object>> forecastAttendance(
+            Authentication auth, @RequestParam UUID venueId) {
+        return ApiResponse.ok(service.forecastAttendance(auth, venueId));
+    }
+
+    @GetMapping("/anomalies")
+    @PreAuthorize("hasAuthority('ANALYTICS_READ') or hasRole('SUPER_ADMIN') or hasRole('LEAGUE_ADMIN')")
+    public ApiResponse<List<Map<String, Object>>> detectAnomalies(
+            Authentication auth, @RequestParam UUID leagueId) {
+        return ApiResponse.ok(service.detectAnomalies(auth, leagueId));
+    }
 }

@@ -199,6 +199,46 @@ public class FanEngagementExtensionService {
                 leagueId);
     }
 
+    @Transactional
+    public Map<String, Object> claimReferral(Authentication auth, UUID referrerUserId, String referralCode) {
+        UUID userId = scopedAccessService.currentUserId(auth);
+        if (userId.equals(referrerUserId)) {
+            throw new BadRequestException("Self-referrals are not permitted");
+        }
+        if (referralCode == null || referralCode.isBlank()) {
+            throw new BadRequestException("Referral code is required");
+        }
+        UUID id = UUID.randomUUID();
+        int inserted = jdbcTemplate.update(
+                """
+                INSERT INTO fan_referrals (id, referrer_user_id, referred_user_id, referral_code, status)
+                VALUES (?, ?, ?, ?, 'PENDING')
+                ON CONFLICT (referred_user_id) DO NOTHING
+                """, id, referrerUserId, userId, referralCode.trim());
+        if (inserted == 0) {
+            throw new BadRequestException("Referral already claimed for this account");
+        }
+        return Map.of("id", id, "referrerUserId", referrerUserId, "status", "PENDING");
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> getMyActivityTimeline(Authentication auth) {
+        UUID userId = scopedAccessService.currentUserId(auth);
+        return jdbcTemplate.queryForList(
+                """
+                SELECT 'ACHIEVEMENT' AS activity_type, achievement_code AS reference, unlocked_at AS occurred_at
+                FROM fan_achievement_unlocks WHERE user_id = ?
+                UNION ALL
+                SELECT 'PRIVATE_LEAGUE' AS activity_type, league_id::text AS reference, joined_at AS occurred_at
+                FROM private_fantasy_league_members WHERE user_id = ?
+                UNION ALL
+                SELECT 'REFERRAL' AS activity_type, referral_code AS reference, created_at AS occurred_at
+                FROM fan_referrals WHERE referrer_user_id = ?
+                ORDER BY occurred_at DESC
+                LIMIT 50
+                """, userId, userId, userId);
+    }
+
     private void requireLeagueMemberOrPublic(UUID userId, UUID leagueId) {
         Integer allowed = jdbcTemplate.queryForObject(
                 """
