@@ -32,6 +32,19 @@ public class MatchdayOperationsService {
         }
     }
 
+    private void requireMatchInLeague(UUID matchId, UUID leagueId) {
+        Integer count = jdbcTemplate.queryForObject(
+                """
+                SELECT COUNT(*) FROM matches m
+                JOIN competitions c ON c.id = m.competition_id
+                WHERE m.id = ? AND c.league_id = ?
+                """,
+                Integer.class, matchId, leagueId);
+        if (count == null || count == 0) {
+            throw new ForbiddenException("Match does not belong to the authorized league");
+        }
+    }
+
     @Transactional
     public Map<String, Object> createSecurityPersonnel(Authentication auth, UUID leagueId, Map<String, Object> body) {
         requireLeagueScope(auth, leagueId);
@@ -85,7 +98,12 @@ public class MatchdayOperationsService {
         if (reason == null || reason.isBlank()) {
             throw new BadRequestException("Suspension reason is mandatory");
         }
-        Map<String, Object> person = getSecurityPersonnel(auth, leagueId, personnelId);
+        List<Map<String, Object>> locked = jdbcTemplate.queryForList(
+                "SELECT * FROM security_personnel WHERE id = ? AND league_id = ? FOR UPDATE", personnelId, leagueId);
+        if (locked.isEmpty()) {
+            throw new NotFoundException("Security personnel not found");
+        }
+        Map<String, Object> person = locked.get(0);
         if ("SUSPENDED".equals(person.get("status"))) {
             throw new BusinessRuleException("Security personnel is already suspended");
         }
@@ -124,11 +142,17 @@ public class MatchdayOperationsService {
         requireLeagueScope(auth, leagueId);
         UUID personnelId = UUID.fromString(String.valueOf(body.get("personnelId")));
         UUID matchId = UUID.fromString(String.valueOf(body.get("matchId")));
+        requireMatchInLeague(matchId, leagueId);
         String zoneName = String.valueOf(body.getOrDefault("zoneName", "")).trim();
         if (zoneName.isEmpty()) {
             throw new BadRequestException("zoneName is required");
         }
-        Map<String, Object> person = getSecurityPersonnel(auth, leagueId, personnelId);
+        List<Map<String, Object>> locked = jdbcTemplate.queryForList(
+                "SELECT * FROM security_personnel WHERE id = ? AND league_id = ? FOR UPDATE", personnelId, leagueId);
+        if (locked.isEmpty()) {
+            throw new NotFoundException("Security personnel not found");
+        }
+        Map<String, Object> person = locked.get(0);
         if (!"ACTIVE".equals(person.get("status"))) {
             throw new BusinessRuleException("Suspended or inactive security personnel cannot be assigned");
         }
@@ -203,6 +227,7 @@ public class MatchdayOperationsService {
     public Map<String, Object> upsertReadinessItem(Authentication auth, UUID leagueId, Map<String, Object> body) {
         requireLeagueScope(auth, leagueId);
         UUID matchId = UUID.fromString(String.valueOf(body.get("matchId")));
+        requireMatchInLeague(matchId, leagueId);
         String itemName = String.valueOf(body.getOrDefault("itemName", "")).trim();
         String status = String.valueOf(body.getOrDefault("status", "NOT_STARTED")).toUpperCase();
         if (itemName.isEmpty()) throw new BadRequestException("itemName is required");
@@ -216,6 +241,7 @@ public class MatchdayOperationsService {
     @Transactional(readOnly = true)
     public List<Map<String, Object>> listReadinessItems(Authentication auth, UUID leagueId, UUID matchId) {
         requireLeagueScope(auth, leagueId);
+        requireMatchInLeague(matchId, leagueId);
         return jdbcTemplate.queryForList(
                 "SELECT * FROM matchday_readiness_items WHERE league_id = ? AND match_id = ? ORDER BY updated_at DESC",
                 leagueId, matchId);
@@ -225,6 +251,7 @@ public class MatchdayOperationsService {
     public Map<String, Object> reportIncident(Authentication auth, UUID leagueId, Map<String, Object> body) {
         requireLeagueScope(auth, leagueId);
         UUID matchId = UUID.fromString(String.valueOf(body.get("matchId")));
+        requireMatchInLeague(matchId, leagueId);
         String description = String.valueOf(body.getOrDefault("description", "")).trim();
         if (description.isEmpty()) throw new BadRequestException("Incident description is required");
         String severity = String.valueOf(body.getOrDefault("severity", "MEDIUM")).toUpperCase();
@@ -248,6 +275,7 @@ public class MatchdayOperationsService {
     public Map<String, Object> allocateStaff(Authentication auth, UUID leagueId, Map<String, Object> body) {
         requireLeagueScope(auth, leagueId);
         UUID matchId = UUID.fromString(String.valueOf(body.get("matchId")));
+        requireMatchInLeague(matchId, leagueId);
         String staffName = String.valueOf(body.getOrDefault("staffName", "")).trim();
         String zoneName = String.valueOf(body.getOrDefault("zoneName", "")).trim();
         if (staffName.isEmpty() || zoneName.isEmpty()) {
@@ -278,6 +306,7 @@ public class MatchdayOperationsService {
         String severity = String.valueOf(body.getOrDefault("severity", "LOW")).toUpperCase();
         UUID venueId = body.get("venueId") != null ? UUID.fromString(String.valueOf(body.get("venueId"))) : null;
         UUID matchId = body.get("matchId") != null ? UUID.fromString(String.valueOf(body.get("matchId"))) : null;
+        if (matchId != null) requireMatchInLeague(matchId, leagueId);
         UUID id = UUID.randomUUID();
         jdbcTemplate.update(
                 "INSERT INTO facility_inspections (id, league_id, venue_id, match_id, category, result, severity, findings) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
