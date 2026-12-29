@@ -10,14 +10,14 @@ public record ApiError(
         String error,
         String message,
         String path,
-        Map<String, String> fieldErrors,
+        Map<String, String> validationErrors,
         Instant timestamp
 ) {
     public static ApiError of(int status, String error, String message, String path) {
         return new ApiError(status, error, message, path, null, Instant.now());
     }
 
-    public static ApiError validation(int status, String error, String message, String path, Map<String, String> fieldErrors) {
-        return new ApiError(status, error, message, path, fieldErrors, Instant.now());
+    public static ApiError validation(int status, String error, String message, String path, Map<String, String> validationErrors) {
+        return new ApiError(status, error, message, path, validationErrors, Instant.now());
     }
 }

@@ -35,7 +35,7 @@
 
 ## 3. Backend–Frontend Integration Findings
 
-- **Static Contract Alignment:** All 6 portals pass strict TypeScript `tsc --noEmit` and Vite production builds against the shared typed API client.
+- **Static Contract Alignment:** All 7 portals pass strict TypeScript `tsc --noEmit` and Vite production builds against the shared typed API client.
 - **Runtime Integration Gap:** Live end-to-end HTTP + WebSocket execution against a running Spring Boot + PostgreSQL + Redis + Kafka instance has **not** yet been executed.
 
 ---
@@ -57,7 +57,7 @@
 ## 6. Existing Test Execution Results
 
 - **Frontend (`vitest run`):** **Passed** — `Test Files 1 passed (1)`, `Tests 8 passed (8)` (`frontend/packages/shared/src/__tests__/frontend.test.tsx`).
-- **Frontend (`typecheck`):** **Passed** — `tsc -p tsconfig.json --noEmit` exited `0` across `@leaguenex/shared` and all 6 portals.
+- **Frontend (`typecheck`):** **Passed** — `tsc -p tsconfig.json --noEmit` exited `0` across `@leaguenex/shared` and all 7 portals.
 - **Frontend (`build:all`):** **Passed** — `vite build` exited `0` for `super-admin`, `league-admin`, `club-admin`, `coach`, `athlete`, and `referee`.
 - **Backend (`mvn -f backend/pom.xml test`):** **Not Executed (Blocked)** — `mvn` is not available on `PATH` in this environment.
 
@@ -78,7 +78,7 @@
 
 1. **Install/Configure JDK 21 & Maven 3.9+** on `PATH` and run `mvn -f backend/pom.xml clean verify` (including `CorsConfigTest`, `AuthSecurityRegressionTest`, `FileAuthorizationTest`).
 2. **Start PostgreSQL, Redis, and Kafka** and boot the Spring Boot backend (`mvn -f backend/pom.xml spring-boot:run`) to verify Flyway `V1`–`V20` and `/actuator/health` + `/swagger-ui.html`.
-3. **Run Live End-to-End Verification** across all 6 portals (`5173`–`5178`), exercising login, RBAC, CRUD, file upload/scan/download, WebSocket live match/transfer/notification updates, and updating `Runtime Verified Against Backend` in `docs/api/frontend-api-coverage-matrix.md`.
+3. **Run Live End-to-End Verification** across all 7 portals (`5173`–`5179`), exercising login, RBAC, CRUD, file upload/scan/download, WebSocket live match/transfer/notification updates, and updating `Runtime Verified Against Backend` in `docs/api/frontend-api-coverage-matrix.md`.
 4. **Add Per-Portal UI Render/Interaction Tests** in Vitest for key workflows.
 
 ---

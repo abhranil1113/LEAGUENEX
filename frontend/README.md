@@ -53,9 +53,10 @@ npm run dev:club-admin    # :5175
 npm run dev:coach         # :5176
 npm run dev:athlete       # :5177
 npm run dev:referee       # :5178
+npm run dev:fan           # :5179
 ```
 
-Start all six portals concurrently:
+Start all seven portals concurrently:
 
 ```bash
 npm run dev:all
