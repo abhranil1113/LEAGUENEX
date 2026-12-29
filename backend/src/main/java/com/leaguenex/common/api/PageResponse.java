@@ -29,11 +29,12 @@ public record PageResponse<T>(
     }
 
     public static <T> PageResponse<T> of(List<T> allItems, int page, int size) {
-        int safePage = Math.max(0, page);
-        int safeSize = Math.max(1, Math.min(100, size));
+        int safePage = PaginationUtils.safePage(page);
+        int safeSize = PaginationUtils.safeSize(size);
         int total = allItems == null ? 0 : allItems.size();
-        int fromIndex = Math.min(safePage * safeSize, total);
-        int toIndex = Math.min(fromIndex + safeSize, total);
+        long fromLong = (long) safePage * safeSize;
+        int fromIndex = (int) Math.min(fromLong, total);
+        int toIndex = (int) Math.min(fromLong + safeSize, total);
         List<T> slice = total == 0 ? List.of() : allItems.subList(fromIndex, toIndex);
         int totalPages = total == 0 ? 0 : (int) Math.ceil((double) total / safeSize);
         boolean first = safePage == 0;

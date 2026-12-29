@@ -68,10 +68,12 @@ public class MatchIntegrityController {
 
     @GetMapping("/reviews")
     @PreAuthorize("hasAuthority('MATCH_READ')")
-    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> listReviews(
+    public ResponseEntity<ApiResponse<PageResponse<Map<String, Object>>>> listReviews(
             @RequestParam(required = false) UUID matchId,
-            @RequestParam(required = false) String status) {
-        return ResponseEntity.ok(ApiResponse.ok(service.listReviews(matchId, status)));
+            @RequestParam(required = false) String status,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ResponseEntity.ok(ApiResponse.ok(PageResponse.of(service.listReviews(matchId, status), page, size)));
     }
 
     @PostMapping("/reviews/{id}/assignments")

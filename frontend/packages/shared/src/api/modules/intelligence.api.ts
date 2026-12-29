@@ -33,14 +33,14 @@ export function createIntelligenceApi(http: AxiosInstance) {
       unwrap(http.post<ApiResponse<GenericRecord>>('/api/v1/match-integrity/incidents', body)),
     getMatchIncident: (id: string) =>
       unwrap(http.get<ApiResponse<GenericRecord>>(`/api/v1/match-integrity/incidents/${id}`)),
-    listMatchIncidents: (params?: { matchId?: string; competitionId?: string }) =>
+    listMatchIncidents: (params?: { matchId?: string; competitionId?: string; page?: number; size?: number }) =>
       unwrap(http.get<ApiResponse<PageResponse<GenericRecord>>>('/api/v1/match-integrity/incidents', { params })),
     openMatchReview: (incidentId: string) =>
       unwrap(http.post<ApiResponse<GenericRecord>>('/api/v1/match-integrity/reviews', { incidentId })),
     getMatchReview: (id: string) =>
       unwrap(http.get<ApiResponse<GenericRecord>>(`/api/v1/match-integrity/reviews/${id}`)),
-    listMatchReviews: (params?: { matchId?: string; status?: string }) =>
-      unwrap(http.get<ApiResponse<GenericRecord[]>>('/api/v1/match-integrity/reviews', { params })),
+    listMatchReviews: (params?: { matchId?: string; status?: string; page?: number; size?: number }) =>
+      unwrap(http.get<ApiResponse<PageResponse<GenericRecord>>>('/api/v1/match-integrity/reviews', { params })),
     assignMatchReviewer: (reviewId: string, reviewerUserId: string, role?: string) =>
       unwrap(http.post<ApiResponse<GenericRecord>>(`/api/v1/match-integrity/reviews/${reviewId}/assignments`, { reviewerUserId, role })),
     submitMatchEvidence: (reviewId: string, body: GenericRecord) =>
