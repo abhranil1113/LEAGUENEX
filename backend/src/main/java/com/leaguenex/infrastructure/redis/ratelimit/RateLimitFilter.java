@@ -60,7 +60,10 @@ public class RateLimitFilter extends OncePerRequestFilter {
                 ? "user:" + auth.getName()
                 : "ip:" + clientIp;
 
-        RateLimitDecision decision = rateLimiter.check(policy, identity, limit, 60, isAuthEndpoint);
+        RateLimitDecision decision = rateLimiter.check(policy, identity, limit, 60, true);
+        response.setHeader("X-RateLimit-Limit", String.valueOf(limit));
+        response.setHeader("X-RateLimit-Remaining", String.valueOf(decision.remaining()));
+        response.setHeader("X-RateLimit-Reset", String.valueOf(decision.resetEpochSeconds()));
         if (!decision.allowed()) {
             response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
             response.setHeader("Retry-After", String.valueOf(decision.retryAfterSeconds()));
