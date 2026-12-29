@@ -59,8 +59,17 @@ public class SponsorAdService {
             if (img == null || img.getWidth() < 300 || img.getHeight() < 60 || img.getWidth() > 2400 || img.getHeight() > 800) {
                 throw new BadRequestException("Invalid image dimensions (required: 300-2400px wide, 60-800px high)");
             }
-            String dataUrl = "data:" + contentType + ";base64," + Base64.getEncoder().encodeToString(bytes);
-            return createAdvertisement(leagueId, title, dataUrl, contentType, file.getSize());
+            String ext = switch (contentType.toLowerCase()) {
+                case "image/png" -> ".png";
+                case "image/webp" -> ".webp";
+                default -> ".jpg";
+            };
+            java.nio.file.Path uploadDir = java.nio.file.Paths.get("uploads", "sponsor-ads");
+            java.nio.file.Files.createDirectories(uploadDir);
+            String filename = UUID.randomUUID() + ext;
+            java.nio.file.Files.write(uploadDir.resolve(filename), bytes);
+            String relativePath = "/uploads/sponsor-ads/" + filename;
+            return createAdvertisement(leagueId, title, relativePath, contentType, file.getSize());
         } catch (BadRequestException e) {
             throw e;
         } catch (Exception e) {
