@@ -1,6 +1,7 @@
 package com.leaguenex.support.api;
 
 import com.leaguenex.common.api.ApiResponse;
+import com.leaguenex.common.api.PageResponse;
 import com.leaguenex.support.application.SupportTicketService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
@@ -42,8 +43,10 @@ public class SupportTicketController {
 
     @GetMapping("/support/tickets/me")
     @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> myTickets() {
-        return ResponseEntity.ok(ApiResponse.ok(service.myTickets()));
+    public ResponseEntity<ApiResponse<PageResponse<Map<String, Object>>>> myTickets(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ResponseEntity.ok(ApiResponse.ok(PageResponse.of(service.myTickets(), page, size)));
     }
 
     @GetMapping("/support/tickets/{ticketId}")
@@ -62,12 +65,14 @@ public class SupportTicketController {
 
     @GetMapping("/admin/support/tickets")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
-    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> adminList(
+    public ResponseEntity<ApiResponse<PageResponse<Map<String, Object>>>> adminList(
             @RequestParam(required = false) String portal,
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String priority,
-            @RequestParam(required = false) String search) {
-        return ResponseEntity.ok(ApiResponse.ok(service.adminListTickets(portal, status, priority, search)));
+            @RequestParam(required = false) String search,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ResponseEntity.ok(ApiResponse.ok(PageResponse.of(service.adminListTickets(portal, status, priority, search), page, size)));
     }
 
     @PatchMapping("/admin/support/tickets/{ticketId}/status")

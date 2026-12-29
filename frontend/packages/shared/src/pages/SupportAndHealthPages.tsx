@@ -13,7 +13,7 @@ export function SupportPortalPage({ portalName }: { portalName: string }) {
   const [msg, setMsg] = useState<string | null>(null);
 
   const load = () => {
-    api.support.myTickets().then(setTickets).catch(() => setTickets([]));
+    api.support.myTickets().then((res) => setTickets(res.content)).catch(() => setTickets([]));
   };
 
   useEffect(() => { load(); }, []);
@@ -83,7 +83,7 @@ export function SuperAdminSupportHealthPage() {
 
   const load = () => {
     api.support.adminHealth().then(setHealth).catch(() => {});
-    api.support.adminListTickets().then(setTickets).catch(() => setTickets([]));
+    api.support.adminListTickets().then((res) => setTickets(res.content)).catch(() => setTickets([]));
   };
 
   useEffect(() => { load(); }, []);

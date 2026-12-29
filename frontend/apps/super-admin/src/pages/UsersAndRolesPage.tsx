@@ -48,7 +48,7 @@ export function UsersAndRolesPage() {
       setTotalPages(uRes.totalPages || 0);
       setRoles(rRes || []);
       setPermissions(pRes || []);
-      setLoginAttempts((laRes || []).slice(0, 20));
+      setLoginAttempts((laRes?.content || []).slice(0, 20));
     } catch (error) {
       setErr(error instanceof ApiClientError ? error.message : 'Failed to load identity data');
     } finally {

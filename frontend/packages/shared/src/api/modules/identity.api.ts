@@ -47,6 +47,6 @@ export function createIdentityApi(http: AxiosInstance) {
 
     // LoginAttemptController (1)
     listLoginAttempts: (params?: { email?: string; ip?: string; success?: boolean; from?: string; to?: string }) =>
-      unwrap(http.get<ApiResponse<GenericRecord[]>>('/api/v1/audit/login-attempts', { params })),
+      unwrap(http.get<ApiResponse<PageResponse<GenericRecord>>>('/api/v1/audit/login-attempts', { params })),
   };
 }

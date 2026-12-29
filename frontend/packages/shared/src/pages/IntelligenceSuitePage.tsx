@@ -40,7 +40,7 @@ export function IntelligenceSuitePage() {
       }
       if (hasPermission('MATCH_READ')) {
         tasks.push(
-          api.intelligence.listMatchIncidents().then((r) => setIncidents(r || [])),
+          api.intelligence.listMatchIncidents().then((r) => setIncidents(r?.content || [])),
           api.intelligence.listMatchReviews().then((r) => setReviews(r || [])),
         );
       }

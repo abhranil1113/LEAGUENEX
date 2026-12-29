@@ -1,6 +1,7 @@
 package com.leaguenex.integrity.api;
 
 import com.leaguenex.common.api.ApiResponse;
+import com.leaguenex.common.api.PageResponse;
 import com.leaguenex.integrity.application.MatchIntegrityService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
@@ -44,10 +45,12 @@ public class MatchIntegrityController {
 
     @GetMapping("/incidents")
     @PreAuthorize("hasAuthority('MATCH_READ')")
-    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> listIncidents(
+    public ResponseEntity<ApiResponse<PageResponse<Map<String, Object>>>> listIncidents(
             @RequestParam(required = false) UUID matchId,
-            @RequestParam(required = false) UUID competitionId) {
-        return ResponseEntity.ok(ApiResponse.ok(service.listIncidents(matchId, competitionId)));
+            @RequestParam(required = false) UUID competitionId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ResponseEntity.ok(ApiResponse.ok(PageResponse.of(service.listIncidents(matchId, competitionId), page, size)));
     }
 
     @PostMapping("/reviews")

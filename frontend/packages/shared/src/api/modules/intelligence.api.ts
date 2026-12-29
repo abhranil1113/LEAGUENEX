@@ -1,5 +1,5 @@
 import type { AxiosInstance } from 'axios';
-import type { ApiResponse, GenericRecord } from '../../types/common';
+import type { ApiResponse, GenericRecord, PageResponse } from '../../types/common';
 import { unwrap } from '../http';
 
 export function createIntelligenceApi(http: AxiosInstance) {
@@ -34,7 +34,7 @@ export function createIntelligenceApi(http: AxiosInstance) {
     getMatchIncident: (id: string) =>
       unwrap(http.get<ApiResponse<GenericRecord>>(`/api/v1/match-integrity/incidents/${id}`)),
     listMatchIncidents: (params?: { matchId?: string; competitionId?: string }) =>
-      unwrap(http.get<ApiResponse<GenericRecord[]>>('/api/v1/match-integrity/incidents', { params })),
+      unwrap(http.get<ApiResponse<PageResponse<GenericRecord>>>('/api/v1/match-integrity/incidents', { params })),
     openMatchReview: (incidentId: string) =>
       unwrap(http.post<ApiResponse<GenericRecord>>('/api/v1/match-integrity/reviews', { incidentId })),
     getMatchReview: (id: string) =>
